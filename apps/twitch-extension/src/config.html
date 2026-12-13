@@ -1,102 +1,78 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Configure Tempest Mainframe</title>
-    <link rel="stylesheet" href="styles.css" />
-    <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-    <script src="config.js" defer></script>
-  </head>
-  <body class="config-body">
-    <main class="config-shell">
-      <header class="config-header">
-        <div class="brand"><img src="assets/storm-horizon-sh.png" alt="" /><div><span>STORM HORIZON MEDIA</span><strong>TEMPEST MAINFRAME</strong></div></div>
-        <span id="configIdentity">LOCAL TEST</span>
-      </header>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tempest Mainframe Configuration</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+</head>
+<body>
+  <main class="config-card">
+    <span class="eyebrow">TEMPEST STREAMING STUDIO</span>
+    <h1>Mainframe in-player setup</h1>
+    <p class="config-summary">Tempest Mainframe gives viewers free, streamer-selected controls over the Twitch video. Activate Mainframe as Video Overlay for the lightning tab or Video Component for the compact action deck.</p>
 
-      <section class="config-panel config-intro">
-        <p class="eyebrow">CHANNEL PANEL COMPANION</p>
-        <h1>Build the viewer signal deck</h1>
-        <p>Tempest Mainframe is the free, detailed Twitch Panel companion for Tempest Streaming Studio. Choose the panel's appearance and the Studio modules viewers can use; Studio remains the source for live content, permissions, cooldowns, and safety.</p>
-        <div class="config-status-grid">
-          <div><span>1</span><strong>Connect Studio</strong><small>Open Studio, go to Twitch → Companion Extensions, pair Tempest Signal, and enable Mainframe.</small></div>
-          <div><span>2</span><strong>Design this panel</strong><small>Choose the channel theme and viewer-facing modules below, then save the panel appearance.</small></div>
-          <div><span>3</span><strong>Activate Panel</strong><small>Place Tempest Mainframe in a Twitch Panel slot and keep Studio online during the stream.</small></div>
-        </div>
-      </section>
+    <div class="config-status">
+      <span id="configState" class="status">WAITING FOR TWITCH</span>
+      <p id="configDetail">Authorizing this Extension…</p>
+    </div>
 
-      <section class="config-panel">
-        <p class="eyebrow">PANEL APPEARANCE</p>
-        <h1>Channel theme</h1>
-        <p>These settings apply only to this broadcaster's Tempest Mainframe installation. They contain no credentials and are saved through Twitch's Configuration Service.</p>
-        <div class="config-design-grid">
-          <label>Preset<select id="configPanelPreset"><option value="tempest">Tempest</option><option value="minimal">Minimal</option><option value="neon">Neon</option><option value="soft">Soft</option></select></label>
-          <label>Channel / brand name<input id="configPanelBrandName" maxlength="36" /></label>
-          <label>Small heading<input id="configPanelEyebrow" maxlength="48" /></label>
-          <label>Panel title<input id="configPanelTitle" maxlength="48" /></label>
-        </div>
-        <div class="config-color-grid">
-          <label>Accent<input id="configPanelAccent" type="color" /></label>
-          <label>Background<input id="configPanelBackground" type="color" /></label>
-          <label>Cards<input id="configPanelSurface" type="color" /></label>
-          <label>Text<input id="configPanelText" type="color" /></label>
-          <label>Muted<input id="configPanelMuted" type="color" /></label>
-        </div>
-        <div class="config-design-grid">
-          <label>Typography<select id="configPanelFont"><option value="inter">Inter</option><option value="system">System</option><option value="condensed">Condensed</option><option value="serif">Serif</option></select></label>
-          <label>Card layout<select id="configPanelLayout"><option value="grid">Two-column grid</option><option value="list">Single-column list</option></select></label>
-          <label>Density<select id="configPanelDensity"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
-          <label>Corner radius<input id="configPanelRadius" type="number" min="0" max="24" /></label>
-        </div>
-        <div class="config-theme-toggles">
-          <label><input id="configPanelShowLogo" type="checkbox" /> Logo</label>
-          <label><input id="configPanelShowStatus" type="checkbox" /> Status</label>
-          <label><input id="configPanelShowSearch" type="checkbox" /> Search</label>
-          <label><input id="configPanelShowFilters" type="checkbox" /> Filters</label>
-          <label><input id="configPanelShowPattern" type="checkbox" /> Pattern</label>
-          <label><input id="configPanelUppercase" type="checkbox" /> Uppercase cards</label>
-        </div>
+    <form id="quickPreferences" class="config-section config-form">
+      <span class="eyebrow">TWITCH QUICK PREFERENCES</span>
+      <h2>Basic overlay presentation</h2>
+      <p>These display choices are saved by Twitch. Studio remains the source for actions, permissions, cooldowns, placement, and broadcast routing.</p>
+      <div class="config-fields">
+        <label>
+          <span>Deck position</span>
+          <select id="overlayDock" name="overlayDock">
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </label>
+        <label>
+          <span>Starting view</span>
+          <select id="overlayStart" name="overlayStart">
+            <option value="collapsed">Collapsed — viewer opens the lightning tab</option>
+            <option value="expanded">Open — actions visible immediately</option>
+          </select>
+        </label>
+        <label class="config-check">
+          <input id="showActionCount" name="showActionCount" type="checkbox" checked>
+          <span>Show the available-action count</span>
+        </label>
+      </div>
+      <div class="config-save-row">
+        <button id="saveQuickPreferences" type="submit">Save Twitch Preferences</button>
+        <span id="configSaveState" role="status">USING SAFE DEFAULTS</span>
+      </div>
+    </form>
 
-        <p class="eyebrow config-content-heading">PANEL CONTENT</p>
-        <p>Choose which live Studio modules viewers can see. Hiding a module from Mainframe does not disable its source feature inside Studio.</p>
-        <div class="config-theme-toggles">
-          <label><input id="configPanelShowCurrentStream" type="checkbox" /> Current Stream</label>
-          <label><input id="configPanelShowNowPlaying" type="checkbox" /> Now Playing</label>
-          <label><input id="configPanelShowSchedule" type="checkbox" /> Schedule</label>
-          <label><input id="configPanelShowGoal" type="checkbox" /> Goal</label>
-          <label><input id="configPanelShowPoll" type="checkbox" /> Poll</label>
-          <label><input id="configPanelShowCounters" type="checkbox" /> Counters</label>
-          <label><input id="configPanelShowCommands" type="checkbox" /> Commands</label>
-          <label><input id="configPanelShowDice" type="checkbox" /> 3D Dice</label>
-          <label><input id="configPanelShowFeatured" type="checkbox" /> Viewer Interactions</label>
-          <label><input id="configPanelShowPerformances" type="checkbox" /> Performances</label>
-        </div>
-        <div class="config-actions"><button id="savePanelAppearance" type="button">SAVE PANEL APPEARANCE</button><span id="panelAppearanceState">Ready to save</span></div>
-      </section>
+    <section class="config-section">
+      <span class="eyebrow">BROADCASTER SETUP</span>
+      <h2>Connect it once in Studio</h2>
+      <ol>
+        <li>Open <strong>Tempest Streaming Studio</strong>, then go to <strong>Twitch + Mainframe</strong>.</li>
+        <li>Pair the channel with <strong>Tempest Signal</strong>.</li>
+        <li>Choose which actions appear in Mainframe and save. Studio publishes the action list, access rules, cooldowns, and placement settings automatically.</li>
+        <li>Keep Studio online and keep its <strong>Unified Stage</strong> Browser Source active in the broadcast scene so accepted effects appear in the encoded stream.</li>
+      </ol>
+    </section>
 
-      <section class="config-panel config-review">
-        <p class="eyebrow">REVIEWER + BROADCASTER TEST</p>
-        <h1>Verify the panel in under two minutes</h1>
-        <ol>
-          <li>Activate Tempest Mainframe in a Twitch Panel slot and open the channel page.</li>
-          <li>Open the panel and confirm the header reports that Studio is online.</li>
-          <li>Confirm Current Stream and any enabled informational modules display their latest Studio data.</li>
-          <li>Choose an enabled free interaction, poll, counter, command, or dice control and confirm the panel reports the result.</li>
-          <li>If identity is required for a restricted action or one-vote poll, select <strong>Share Twitch Identity</strong> and repeat the action.</li>
-        </ol>
-        <p class="config-note"><strong>Expected offline state:</strong> Mainframe still loads when Studio is unavailable, identifies the connection state, and keeps unavailable live controls disabled until Studio reconnects. No additional viewer account or test credentials are required.</p>
-      </section>
+    <section class="config-section">
+      <span class="eyebrow">REVIEWER + VIEWER TEST</span>
+      <h2>Verify an action in under two minutes</h2>
+      <ol>
+        <li>Open the live channel and reveal the Extension over the Twitch video.</li>
+        <li>In the overlay, open the <strong>lightning tab</strong>. In the component, open Mainframe from the player’s extensions menu. The header should change from <strong>CONNECTING</strong> to <strong>STUDIO ONLINE</strong>.</li>
+        <li>Select any available action. If a targeting grid appears, click or tap the desired point on the video.</li>
+        <li>Confirm the accepted message in the Extension and the resulting effect in the stream video. A locked or cooling-down action explains why it is unavailable.</li>
+      </ol>
+      <p class="config-note"><strong>Expected offline state:</strong> If Studio is not connected, the Extension shows <strong>STUDIO OFFLINE</strong> and asks the creator to open Studio. No additional viewer account or credentials are required; Twitch authorization supplies viewer identity.</p>
+    </section>
 
-      <details id="developerTools" class="config-panel config-developer" hidden>
-        <summary>Local development tools</summary>
-        <p>These controls are available only to local source previews. Twitch-hosted builds always use the deployed Tempest Signal service.</p>
-        <label>Extension Backend Service URL<input id="ebsBaseUrl" type="url" placeholder="https://extensions.example.com" autocomplete="off" /></label>
-        <label class="toggle-row"><span><strong>Local mock mode</strong><small>Accept signals inside the component without contacting an EBS.</small></span><input id="mockMode" type="checkbox" checked /></label>
-        <div class="config-actions"><button id="saveConfiguration" type="button">SAVE LOCAL CONFIGURATION</button><span id="saveState">Not saved</span></div>
-      </details>
-
-      <section class="config-boundary"><strong>Public configuration only</strong><p>The Extension Client ID and saved panel design are public. The Extension shared secret belongs only in the hosted EBS secret store and is never placed in Twitch configuration or Studio.</p></section>
-    </main>
-  </body>
+    <p class="config-links"><a href="https://tempestmainframe.com/legal#privacy" target="_blank" rel="noreferrer">Privacy policy</a> · <a href="https://tempestmainframe.com/legal#terms" target="_blank" rel="noreferrer">Terms of service</a></p>
+  </main>
+  <script src="config.js"></script>
+</body>
 </html>

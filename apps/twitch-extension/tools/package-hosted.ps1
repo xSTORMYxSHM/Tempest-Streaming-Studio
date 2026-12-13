@@ -7,14 +7,12 @@ $releaseDirectory = Join-Path $appRoot "release-assets"
 $archivePath = Join-Path $releaseDirectory "tempest-mainframe-$($package.version).zip"
 
 $requiredFiles = @(
-  "alerts.json",
   "config.html",
   "config.js",
-  "interactions.json",
-  "panel.html",
   "runtime-config.json",
   "styles.css",
   "video_component.html",
+  "video_overlay.html",
   "viewer.js"
 )
 

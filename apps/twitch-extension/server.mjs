@@ -21,7 +21,7 @@ const mimeTypes = new Map([
 const requestHandler = async (request, response) => {
   try {
     const requestUrl = new URL(request.url || '/', `${httpPreview ? 'http' : 'https'}://localhost:${port}`);
-    const requestedPath = requestUrl.pathname === '/' ? '/video_component.html' : requestUrl.pathname;
+    const requestedPath = requestUrl.pathname === '/' ? '/video_overlay.html' : requestUrl.pathname;
     const decodedPath = decodeURIComponent(requestedPath).replaceAll('\\', '/');
     const filePath = path.resolve(rootDirectory, `.${decodedPath}`);
     const relativePath = path.relative(rootDirectory, filePath);
@@ -62,6 +62,6 @@ server.listen(port, '127.0.0.1', () => {
   const baseUrl = `${httpPreview ? 'http' : 'https'}://localhost:${port}`;
   console.log(`Tempest Twitch Extension ${httpPreview ? 'visual preview' : 'local test'} server: ${baseUrl}/`);
   console.log(`Viewer component: ${baseUrl}/video_component.html`);
-  console.log(`Panel viewer: ${baseUrl}/panel.html`);
+  console.log(`Video overlay: ${baseUrl}/video_overlay.html`);
   console.log(`Configuration: ${baseUrl}/config.html`);
 });

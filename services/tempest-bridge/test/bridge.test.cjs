@@ -44,7 +44,7 @@ test('selects the highest-priority matching Twitch alert variant and keeps the b
   assert.equal(fallback.name, 'Cheer / Bits');
 });
 
-test('routes each viewer feature to Mainframe, Streaming, both, or neither', async (context) => {
+test('configures which Mainframe layouts show each viewer feature', async (context) => {
   const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-extension-placement-api-'));
   const runtime = await startTempestBridge({ port: 0, dataDirectory, logger: { info() {}, warn() {}, error() {} } });
   context.after(() => runtime.close());
@@ -144,7 +144,7 @@ test('enforces assigned-creator access before Extension interactions enter Studi
   assert.equal(moderator.status, 202);
 });
 
-test('starts Tempest Streaming Extension dice on the physical Browser Source and enforces shared cooldowns', async (context) => {
+test('starts Twitch extension dice on the physical Browser Source and enforces shared cooldowns', async (context) => {
   const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-extension-dice-test-'));
   const runtime = await startTempestBridge({ port: 0, dataDirectory, logger: { info() {}, warn() {}, error() {} } });
   context.after(() => runtime.close());
@@ -205,7 +205,7 @@ test('accepts authenticated WebSocket clients and sends a welcome envelope', asy
   assert.equal(welcome.protocolVersion, '1.0');
 });
 
-test('routes one alert sound to Broadcast and Stormframe AudioLink with the same run', async (context) => {
+test('routes a viewer dance, Broadcast sound and Stormframe AudioLink with the same run', async (context) => {
   const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-stormframe-audiolink-test-'));
   const audioPath = path.join(dataDirectory, 'reactive-alert.mp3');
   await writeFile(audioPath, Buffer.from([0x49, 0x44, 0x33]));
@@ -227,7 +227,7 @@ test('routes one alert sound to Broadcast and Stormframe AudioLink with the same
     })));
     return socket;
   };
-  const stormframe = await connect('com.tempestmainframe.stormframe', ['avatar.audio.play']);
+  const stormframe = await connect('com.tempestmainframe.stormframe', ['avatar.audio.play', 'avatar.dance.play', 'avatar.expression.apply']);
   const broadcast = await connect('com.tempestmainframe.tempest-broadcast', [
     'broadcast.reaction.trigger', 'broadcast.reaction.clear', 'broadcast.audio.play',
     'broadcast.interaction.show', 'broadcast.interaction.clear'
@@ -236,7 +236,8 @@ test('routes one alert sound to Broadcast and Stormframe AudioLink with the same
 
   const configured = await fetch(`${runtime.baseUrl}/v1/sound-alerts/${encodeURIComponent('sound-alert.hype-pulse')}`, {
     method: 'POST', headers, body: JSON.stringify({
-      audioUri, volume: 0.42, broadcastAudioSource: 'Alert Sound', stormframeAudioLinkEnabled: true
+      audioUri, volume: 0.42, broadcastAudioSource: 'Alert Sound', stormframeAudioLinkEnabled: true,
+      stormframeDance: 'Crab Rave', stormframeExpression: 'Smile', durationMs: 1200
     })
   });
   assert.equal(configured.status, 200);
@@ -253,12 +254,21 @@ test('routes one alert sound to Broadcast and Stormframe AudioLink with the same
     });
   });
   const stormframeCommand = nextCommand(stormframe, 'avatar.audio.play');
+  const viewerDance = nextCommand(stormframe, 'avatar.dance.play');
+  const viewerExpression = nextCommand(stormframe, 'avatar.expression.apply');
   const broadcastCommand = nextCommand(broadcast, 'broadcast.audio.play');
   const triggered = await fetch(`${runtime.baseUrl}/v1/sound-alerts/${encodeURIComponent('sound-alert.hype-pulse')}/trigger`, {
     method: 'POST', headers, body: JSON.stringify({ source: 'studio.operator', eventId: 'stormframe-audiolink-1', bypassCooldown: true })
   });
   assert.equal(triggered.status, 202);
   const [stormframeMessage, broadcastMessage] = await Promise.all([stormframeCommand, broadcastCommand]);
+  const dance = await viewerDance;
+  assert.equal(dance.correlationId, stormframeMessage.correlationId);
+  assert.equal(dance.payload.arguments.stormframeDance, 'Crab Rave');
+  assert.equal(dance.payload.lease.durationMs, 1200);
+  const expression = await viewerExpression;
+  assert.equal(expression.correlationId, dance.correlationId);
+  assert.equal(expression.payload.arguments.stormframeExpression, 'Smile');
   assert.equal(stormframeMessage.correlationId, broadcastMessage.correlationId);
   assert.equal(stormframeMessage.payload.arguments.stormframeAudioUri, audioUri);
   assert.equal(stormframeMessage.payload.arguments.stormframeAudioVolume, 0.42);

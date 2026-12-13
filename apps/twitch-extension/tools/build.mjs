@@ -9,12 +9,15 @@ const officialEbsUrl = 'https://signal.tempestmainframe.com';
 
 await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });
-await cp(sourceDirectory, outputDirectory, { recursive: true });
-// Tempest Mainframe is panel-only in Twitch. Keep the legacy component entry
-// for listing compatibility, but do not ship overlay, fullscreen, or mobile
-// aliases that could accidentally re-enable viewer surfaces owned by Tempest
-// Streaming.
+const playerSource = path.resolve(appDirectory, '../twitch-bits-extension/src');
+for (const name of ['video_overlay.html', 'video_component.html', 'viewer.js', 'styles.css']) {
+  await cp(path.join(playerSource, name), path.join(outputDirectory, name));
+}
+for (const name of ['config.html', 'config.js']) {
+  await cp(path.join(sourceDirectory, name), path.join(outputDirectory, name));
+}
 const mockMode = process.env.TEMPEST_EXTENSION_MOCK_MODE === '1';
+if (mockMode) await cp(path.join(playerSource, 'mock-catalog.json'), path.join(outputDirectory, 'mock-catalog.json'));
 const configuredEbsUrl = String(mockMode ? '' : process.env.TEMPEST_EXTENSION_EBS_URL || officialEbsUrl).trim().replace(/\/$/, '');
 if (configuredEbsUrl) {
   const url = new URL(configuredEbsUrl);
@@ -25,6 +28,7 @@ if (configuredEbsUrl) {
 await writeFile(path.join(outputDirectory, 'runtime-config.json'), `${JSON.stringify({
   schemaVersion: 1,
   ebsBaseUrl: configuredEbsUrl,
-  mockMode
+  mockMode,
+  playerApi: 'overlay'
 }, null, 2)}\n`, 'utf8');
 console.log(`Built Twitch Extension assets in ${outputDirectory}`);

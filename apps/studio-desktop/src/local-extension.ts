@@ -40,7 +40,7 @@ export interface LocalExtensionRuntime {
   close(): Promise<void>;
 }
 
-const panelUrl = 'https://localhost:8080/panel.html';
+const panelUrl = 'https://localhost:8080/video_overlay.html';
 const componentUrl = 'https://localhost:8080/video_component.html';
 const ebsUrl = 'https://localhost:8090';
 const mimeTypes = new Map([
@@ -72,9 +72,9 @@ async function startAssetServer(assetRoot: string, pfx: Buffer, passphrase: stri
           'Cache-Control': 'no-store',
           'X-Content-Type-Options': 'nosniff'
         });
-        return response.end(`${JSON.stringify({ schemaVersion: 1, ebsBaseUrl: ebsUrl, mockMode: false, panelDesign: await getPanelDesign() }, null, 2)}\n`);
+        return response.end(`${JSON.stringify({ schemaVersion: 1, ebsBaseUrl: ebsUrl, mockMode: false, playerApi: 'overlay', panelDesign: await getPanelDesign() }, null, 2)}\n`);
       }
-      const requestedPath = requestUrl.pathname === '/' ? '/panel.html' : requestUrl.pathname;
+      const requestedPath = requestUrl.pathname === '/' ? '/video_overlay.html' : requestUrl.pathname;
       const decodedPath = decodeURIComponent(requestedPath).replaceAll('\\', '/');
       const filePath = path.resolve(root, `.${decodedPath}`);
       const relativePath = path.relative(root, filePath);

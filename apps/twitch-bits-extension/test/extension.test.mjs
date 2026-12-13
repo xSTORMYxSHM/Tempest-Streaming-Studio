@@ -22,8 +22,8 @@ test('ships every Twitch Extension surface and configuration view', async () => 
 
 test('uses the free Streaming companion catalog and action route without purchase APIs', async () => {
   const script = await read('viewer.js');
-  assert.match(script, /\/v1\/extension\/streaming\/catalog/);
-  assert.match(script, /\/v1\/extension\/streaming\/interactions/);
+  assert.match(script, /mainframeBase.*playerApiBase\(\)\}\/catalog/);
+  assert.match(script, /playerApiBase\(\)\}\/interactions/);
   assert.match(script, /FREE ACTION/);
   assert.match(script, /placement/);
   assert.doesNotMatch(script, /avatarControlPad|tempest\.avatar\./);
@@ -32,7 +32,7 @@ test('uses the free Streaming companion catalog and action route without purchas
   assert.match(script, /catalogRefreshPromise/);
   assert.match(script, /fetchWithTimeout/);
   assert.match(script, /controller\.abort\(\)/);
-  assert.match(script, /!document\.hidden && state\.auth/);
+  assert.match(script, /!document\.hidden && \(state\.auth \|\| studioPreview\)/);
   assert.match(script, /state\.auth\?\.token !== authToken/);
   assert.match(script, /action\.destinations\?\.includes\('streaming'\)/);
   assert.doesNotMatch(script, /bits\.|transactionReceipt|reservationToken|useBits|getProducts/);

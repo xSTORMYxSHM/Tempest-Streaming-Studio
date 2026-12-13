@@ -32,7 +32,7 @@
           <details class="nav-setup-drawer">
             <summary><span>SETUP + CONNECTIONS</span><i aria-hidden="true">›</i></summary>
             <div>
-              <button class="nav-button" data-nav-group="connect" data-section="twitch"><span class="nav-glyph text" aria-hidden="true">TV</span><span>Twitch + Extensions</span></button>
+              <button class="nav-button" data-nav-group="connect" data-section="twitch"><span class="nav-glyph text" aria-hidden="true">TV</span><span>Twitch + Mainframe</span></button>
               <button class="nav-button" data-nav-group="extensions" data-section="extensiondesigner"><span class="nav-glyph" aria-hidden="true">▣</span><span>Twitch Panel</span></button>
               <button class="nav-button" data-nav-group="extensions" data-section="dualformat"><span class="nav-glyph" aria-hidden="true">▯</span><span>Dual Format</span></button>
               <button class="nav-button" data-nav-group="connect" data-section="api"><span class="nav-glyph" aria-hidden="true">↔</span><span>Avatar Apps</span></button>
@@ -617,22 +617,17 @@
             </div>
           </article>
           <article class="panel twitch-local-panel">
-            <div class="panel-header"><div><span>TWITCH COMPANIONS</span><h3>Choose either Extension or use both together</h3><p>Studio publishes one safe channel catalog to Tempest Signal. Mainframe provides the detailed panel hub; Streaming provides compact controls over the video. Neither surface uses Bits.</p></div><span id="twitchExtensionEditionBadge" class="status-badge">BOTH ENABLED</span></div>
-            <div class="extension-edition-options" role="group" aria-label="Twitch companion Extensions">
-              <label><input id="twitchCompanionMainframe" type="checkbox" name="twitchExtensionCompanion" value="mainframe" checked /><span><b>CHANNEL PANEL</b><strong>Tempest Mainframe</strong><small>Viewer hub, catalog, loadouts, progress, history, accessibility, and deeper controls.</small><em id="twitchCompanionMainframeState">ENABLED LOCALLY</em></span></label>
-              <label><input id="twitchCompanionStreaming" type="checkbox" name="twitchExtensionCompanion" value="streaming" checked /><span><b>VIDEO OVERLAY</b><strong>Tempest Streaming</strong><small>Free live quick actions, polls, and on-screen context.</small><em id="twitchCompanionStreamingState">ENABLED LOCALLY</em></span></label>
-            </div>
-            <p id="twitchExtensionEditionMessage" class="extension-edition-message">Both companion Extensions are enabled locally. Pair Tempest Signal once to publish their shared Studio configuration.</p>
+            <div class="panel-header"><div><span>TWITCH EXTENSION</span><h3>Tempest Mainframe</h3><p>Activate Mainframe on Twitch as a Video Overlay or Video Component.</p></div><span id="mainframeCatalogBadge" class="status-badge offline">NOT PAIRED</span></div>
             <section class="extension-feature-placement" aria-labelledby="extensionFeaturePlacementTitle">
-              <div class="extension-feature-placement-header"><div><span>FEATURE PLACEMENT</span><h4 id="extensionFeaturePlacementTitle">Choose where viewers find each feature</h4><p>Panel controls appear in Tempest Mainframe. Overlay controls appear in Tempest Streaming. Turn both off to hide a feature from Twitch without disabling it inside Studio.</p></div><button id="resetExtensionFeaturePlacement" class="secondary-button" type="button">Restore Defaults</button></div>
-              <div class="extension-feature-placement-labels" aria-hidden="true"><span>FEATURE</span><span>MAINFRAME PANEL</span><span>STREAMING OVERLAY</span></div>
+              <div class="extension-feature-placement-header"><div><span>FEATURE PLACEMENT</span><h4 id="extensionFeaturePlacementTitle">Choose the actions viewers can use</h4><p>Both in-player layouts show these actions.</p></div><button id="resetExtensionFeaturePlacement" class="secondary-button" type="button">Restore Defaults</button></div>
+              <div class="extension-feature-placement-labels" aria-hidden="true"><span>FEATURE</span><span>MAINFRAME</span></div>
               <div id="extensionFeaturePlacementList" class="extension-feature-placement-list empty-state">Loading Extension features…</div>
               <p id="extensionFeaturePlacementStatus" class="extension-edition-message">Feature placement is saved locally and published through Tempest Signal.</p>
             </section>
-            <div class="panel-header hosted-extension-connect-header"><div><span>CHANNEL PAIRING</span><h3>Connect the companion Extensions</h3></div><span id="hostedExtensionBadge" class="status-badge offline">NOT CONNECTED</span></div>
+            <div class="panel-header hosted-extension-connect-header"><div><span>CHANNEL PAIRING</span><h3>Connect Mainframe</h3></div><span id="hostedExtensionBadge" class="status-badge offline">NOT CONNECTED</span></div>
             <div class="local-extension-grid">
               <div class="twitch-form-stack">
-                <div class="sound-alert-note"><strong>No developer setup required.</strong><br />Studio securely connects the public Twitch companion Extensions automatically.</div>
+                <div class="sound-alert-note"><strong>No developer setup required.</strong><br />Pair this channel once to publish both layouts to Mainframe.</div>
                 <div class="twitch-setup-actions"><button id="pairHostedExtension" class="primary-button">Connect My Channel</button><button id="switchHostedExtensionToOfficialTwitch" class="secondary-button" hidden>Use Official Twitch Sign-In</button><button id="revokeHostedExtension" class="secondary-button danger-outline">Disconnect</button></div>
               </div>
               <div class="twitch-auth-summary" data-advanced>
@@ -643,18 +638,18 @@
             </div>
           </article>
           <article class="panel twitch-local-panel" data-advanced>
-            <div class="panel-header"><div><span>SINGLE-CHANNEL EXTENSION</span><h3>Run your Twitch panel from Studio</h3></div><span id="localExtensionBadge" class="status-badge offline">STOPPED</span></div>
+            <div class="panel-header"><div><span>SINGLE-CHANNEL EXTENSION</span><h3>Test Mainframe from Studio</h3></div><span id="localExtensionBadge" class="status-badge offline">STOPPED</span></div>
             <div class="local-extension-grid">
               <div class="twitch-form-stack">
                 <label>Your numeric Twitch channel ID<input id="localExtensionChannelId" data-sensitive inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Filled from the authorized Twitch account" /></label>
                 <label>Extension Secret Key<input id="localExtensionSecret" type="password" autocomplete="new-password" spellcheck="false" placeholder="Paste once; stored with Windows encryption" /><small>Use Extension Client Configuration → Extension Secrets → Key. Studio never displays the saved value.</small></label>
-                <div class="twitch-setup-actions"><button id="startLocalExtension" class="primary-button">Start Local Panel</button><button id="stopLocalExtension" class="secondary-button">Stop</button><button id="openLocalExtensionPanel" class="secondary-button">Open Panel</button><button id="prepareLocalExtensionCertificate" class="secondary-button">Prepare HTTPS</button><button id="removeLocalExtensionCertificate" class="secondary-button danger-outline">Remove HTTPS</button><button id="forgetLocalExtensionSecret" class="secondary-button danger-outline">Forget Secret</button></div>
+                <div class="twitch-setup-actions"><button id="startLocalExtension" class="primary-button">Start Local Extension</button><button id="stopLocalExtension" class="secondary-button">Stop</button><button id="openLocalExtensionPanel" class="secondary-button">Open Overlay</button><button id="prepareLocalExtensionCertificate" class="secondary-button">Prepare HTTPS</button><button id="removeLocalExtensionCertificate" class="secondary-button danger-outline">Remove HTTPS</button><button id="forgetLocalExtensionSecret" class="secondary-button danger-outline">Forget Secret</button></div>
               </div>
               <div class="twitch-auth-summary">
                 <span>LOCAL TRUST BOUNDARY</span>
                 <div class="local-extension-status"><div><small>SECRET</small><strong id="localExtensionSecretState">NOT STORED</strong></div><div><small>CERTIFICATE</small><strong id="localExtensionCertificateState">NOT READY</strong></div><div><small>CHANNEL</small><strong id="localExtensionChannelState" data-sensitive>—</strong></div></div>
                 <p id="localExtensionMessage">Authorize Twitch above, then paste the Extension Secret once. Studio handles the local services without PowerShell.</p>
-                <code id="localExtensionPanelUrl" data-sensitive>https://localhost:8080/panel.html</code>
+                <code id="localExtensionPanelUrl" data-sensitive>https://localhost:8080/video_overlay.html</code>
               </div>
             </div>
           </article>
@@ -665,7 +660,7 @@
         </section>
 
         <section id="extensiondesignerSection" class="page">
-          <div class="page-toolbar"><div><p class="eyebrow">CHANNEL-SPECIFIC EXTENSION CONTROL</p><h2>Twitch Panel Designer</h2><p>Control the panel's appearance and every viewer-facing module here. Each module links to its single source editor so settings never drift between screens.</p></div><span id="panelDesignStateBadge" class="status-badge">SAVED LOCALLY</span></div>
+          <div class="page-toolbar"><div><p class="eyebrow">TEMPEST MAINFRAME</p><h2>Twitch Panel Designer</h2><p>Set the shared Mainframe theme. The preview and module controls apply to the legacy panel. Use Twitch + Mainframe to choose actions for the in-player layouts.</p></div><span id="panelDesignStateBadge" class="status-badge">SAVED LOCALLY</span></div>
           <div class="extension-designer-layout">
             <form id="panelDesignForm" class="panel extension-design-controls">
               <div class="panel-header"><div><span>APPEARANCE</span><h3>Channel theme</h3></div><button id="resetPanelDesign" type="button" class="text-button">Reset</button></div>
@@ -1123,6 +1118,8 @@
           <label>Expression name<input id="newInteractionTempest2DAction" maxlength="128" placeholder="Happy" /></label>
           <small>Use the exact expression name from the imported model. It resets at maximum runtime.</small>
         </div>
+        <label>Stormframe dance<input id="newInteractionStormframeDance" list="stormframeDanceChoices" maxlength="128" placeholder="None" /></label>
+        <label>Stormframe expression<input id="newInteractionStormframeExpression" list="stormframeExpressionChoices" maxlength="128" placeholder="None" /></label>
         <label class="interaction-integration-toggle"><input id="newInteractionStormframeAudioLinkEnabled" type="checkbox" /><span><strong>Play through Stormframe AudioLink</strong><small>After an MP3, WAV, or OGG is assigned, play it inside Stormframe so reactive avatar materials respond.</small></span></label>
         <div class="form-row alert-create-fields"><label>Visual length (seconds)<input id="newInteractionVisualDuration" type="number" min="1" max="60" value="6" required /></label><label>Volume (%)<input id="newInteractionVolume" type="number" min="0" max="100" value="80" required /></label></div>
         <div class="form-row alert-create-fields" data-advanced><label>Viewer cooldown (seconds)<input id="newInteractionViewerCooldown" type="number" min="0" max="86400" value="60" required /></label><label>Global cooldown (seconds)<input id="newInteractionGlobalCooldown" type="number" min="0" max="86400" value="10" required /></label></div>
@@ -1143,6 +1140,8 @@
           <label>Expression name<input id="newTwitchTempest2DAction" maxlength="128" placeholder="Surprised" /></label>
           <small>Use the exact expression name from the imported model. It resets at maximum runtime.</small>
         </div>
+        <label>Stormframe dance<input id="newTwitchStormframeDance" list="stormframeDanceChoices" maxlength="128" placeholder="None" /></label>
+        <label>Stormframe expression<input id="newTwitchStormframeExpression" list="stormframeExpressionChoices" maxlength="128" placeholder="None" /></label>
         <label class="interaction-integration-toggle"><input id="newTwitchStormframeAudioLinkEnabled" type="checkbox" /><span><strong>Play through Stormframe AudioLink</strong><small>After an MP3, WAV, or OGG is assigned, play it inside Stormframe so reactive avatar materials respond.</small></span></label>
         <label data-advanced>Accent color<input id="newTwitchAlertAccent" type="color" value="#54f2eb" /></label>
         <div class="dialog-actions"><button type="button" class="secondary-button" data-close-dialog>Cancel</button><button type="submit" class="primary-button">Create Twitch Alert</button></div>
@@ -1229,6 +1228,8 @@
       </form>
     </dialog>
     <dialog id="duplicateAlertDesignDialog"><form id="duplicateAlertDesignForm"><div class="dialog-header"><div><span>COPY DESIGN</span><h2>Duplicate this design</h2><p>Copy the current layout and styling to another Twitch or Interaction Alert. Its assigned sound and visual stay unchanged.</p></div><button type="button" data-close-dialog aria-label="Close">×</button></div><label>Destination alert<select id="duplicateAlertDesignTarget" required></select></label><div class="dialog-actions"><button type="button" class="secondary-button" data-close-dialog>Cancel</button><button type="submit" class="primary-button">Copy Design</button></div></form></dialog>
+    <datalist id="stormframeDanceChoices"></datalist>
+    <datalist id="stormframeExpressionChoices"></datalist>
     <div id="toast" role="status" aria-live="polite"></div>
     <script src="app.js"></script>
   </body>

@@ -898,13 +898,16 @@ export async function startTwitchEbs(options: StartTwitchEbsOptions): Promise<Tw
         if (String(request.headers['if-none-match'] || '') === etag) return sendNotModified(response, origin);
         return sendJson(response, 200, { ...catalog, items, studioConnected }, origin);
       }
-      if (request.method === 'GET' && requestUrl.pathname === '/v1/extension/streaming/status') {
-        const { claims } = await authenticateStreamingViewer(request);
+      const mainframeOverlay = requestUrl.pathname.startsWith('/v1/extension/overlay/');
+      const authenticatePlayer = mainframeOverlay ? authenticateViewer : authenticateStreamingViewer;
+      const playerPrefix = mainframeOverlay ? '/v1/extension/overlay' : '/v1/extension/streaming';
+      if (request.method === 'GET' && requestUrl.pathname === `${playerPrefix}/status`) {
+        const { claims } = await authenticatePlayer(request);
         return sendJson(response, 200, { studioConnected: studioSockets.get(claims.channel_id)?.readyState === WebSocket.OPEN }, origin);
       }
-      if (request.method === 'GET' && requestUrl.pathname === '/v1/extension/streaming/catalog') {
-        const { claims, installation } = await authenticateStreamingViewer(request);
-        const catalog = catalogForCompanion(installation.catalog, 'streaming');
+      if (request.method === 'GET' && requestUrl.pathname === `${playerPrefix}/catalog`) {
+        const { claims, installation } = await authenticatePlayer(request);
+        const catalog = catalogForCompanion(installation.catalog, mainframeOverlay ? 'mainframe' : 'streaming');
         const studioConnected = studioSockets.get(claims.channel_id)?.readyState === WebSocket.OPEN;
         const items = catalog.items.flatMap((item) => {
           const eligibility = accessEligibility(item, claims);
@@ -913,7 +916,7 @@ export async function startTwitchEbs(options: StartTwitchEbsOptions): Promise<Tw
           return [{ ...publicItem, eligibility }];
         });
         const viewerAccessKey = `${claims.user_id || claims.opaque_user_id}:${claims.role}`;
-        const etag = `"${createHash('sha256').update(`${installation.id}:streaming:${catalog.updatedAt}:${studioConnected ? 1 : 0}:${viewerAccessKey}`).digest('base64url')}"`;
+        const etag = `"${createHash('sha256').update(`${installation.id}:${playerPrefix}:${catalog.updatedAt}:${studioConnected ? 1 : 0}:${viewerAccessKey}`).digest('base64url')}"`;
         response.setHeader('ETag', etag);
         if (String(request.headers['if-none-match'] || '') === etag) return sendNotModified(response, origin);
         return sendJson(response, 200, { ...catalog, items, studioConnected }, origin);
@@ -1072,19 +1075,25 @@ export async function startTwitchEbs(options: StartTwitchEbsOptions): Promise<Tw
         });
         return sendJson(response, result.status, result.body, origin);
       }
-      const streamingInteractionMatch = requestUrl.pathname.match(/^\/v1\/extension\/streaming\/interactions\/([^/]+)\/trigger$/);
+      const streamingInteractionMatch = requestUrl.pathname.match(/^\/v1\/extension\/(?:overlay|streaming)\/interactions\/([^/]+)\/trigger$/);
       if (request.method === 'POST' && streamingInteractionMatch) {
-        const { claims, installation } = await authenticateStreamingViewer(request);
+        const { claims, installation } = await authenticatePlayer(request);
         const action = decodeURIComponent(streamingInteractionMatch[1]);
-        const catalogItem = installation.catalog.items.find((item) => itemTargetsCompanion(installation.catalog, item, 'streaming') && item.id === action);
-        if (!catalogItem && !allowedActions.has(action)) throw new HttpError(403, 'This interaction is not published to Tempest Streaming by this Studio installation.');
+        const catalogItem = installation.catalog.items.find((item) => itemTargetsCompanion(installation.catalog, item, mainframeOverlay ? 'mainframe' : 'streaming') && item.id === action);
+        if (!catalogItem && (mainframeOverlay || !allowedActions.has(action))) throw new HttpError(403, 'This interaction is not published to the video layout by this Studio installation.');
         if (catalogItem) requireFreeActionAccess(catalogItem, claims);
         const body = await readJson(request);
         const requestId = String(body.requestId || request.headers['x-request-id'] || '').trim();
         const placementSource = body.placement && typeof body.placement === 'object' && !Array.isArray(body.placement) ? body.placement as Record<string, unknown> : undefined;
         const placement = placementSource ? { x: Number(placementSource.x), y: Number(placementSource.y) } : undefined;
         if (catalogItem?.placementMode === 'viewer' && (!placement || !Number.isFinite(placement.x) || placement.x < 0 || placement.x > 1 || !Number.isFinite(placement.y) || placement.y < 0 || placement.y > 1)) throw new HttpError(400, 'Choose a valid on-stream placement before activating this action.');
-        const result = await dispatchInteraction(claims, requestId, (id) => normalizedEvent(claims, id, action, placement ? { placement } : {}));
+        const extra: Record<string, unknown> = catalogItem?.placementMode === 'viewer' ? { placement } : {};
+        if (mainframeOverlay && action === 'tempest.dice.custom') {
+          const maximum = Number(body.maximum);
+          if (!Number.isInteger(maximum) || maximum < 2 || maximum > 100) throw new HttpError(400, 'Choose a custom dice maximum from 2 through 100.');
+          extra.maximum = maximum;
+        }
+        const result = await dispatchInteraction(claims, requestId, (id) => normalizedEvent(claims, id, action, extra));
         return sendJson(response, result.status, result.body, origin);
       }
       return sendJson(response, 404, { error: 'EBS route was not found.' }, origin);

@@ -31,16 +31,12 @@ import {
   HostedExtensionCredentials,
   HostedExtensionStatus,
   OFFICIAL_HOSTED_EBS_URL,
-  TwitchExtensionCompanionSettings,
-  defaultTwitchExtensionCompanions,
   describeHostedExtensionPairingFailure,
   hostedExtensionRelayOptions,
-  legacyEditionForCompanions,
   syncHostedExtensionPanelDesign,
   isOfficialHostedEbsUrl,
   validateHostedEbsUrl,
-  validateHostedExtensionCredentials,
-  validateTwitchExtensionCompanions
+  validateHostedExtensionCredentials
 } from './hosted-extension';
 import { DiscordRpcTokenSet, DiscordRpcTokenStore, OFFICIAL_DISCORD_CLIENT_ID, OFFICIAL_DISCORD_TOKEN_EXCHANGE_URL, TempestDiscordRpcClient } from './discord-rpc';
 import { createHostedDiscordPairing, getHostedDiscordInstallUrl, HostedDiscordCredentials, HostedDiscordPairing, HostedDiscordStatus, OFFICIAL_HOSTED_DISCORD_URL, pollHostedDiscordPairing, TempestHostedDiscordClient, updateHostedDiscordAlias, validateHostedDiscordBaseUrl, validateHostedDiscordCredentials } from './hosted-discord';
@@ -472,41 +468,6 @@ async function publishDiscordState(state: Record<string, unknown>): Promise<void
   }
 }
 
-function twitchExtensionEditionPath(): string {
-  return path.join(app.getPath('userData'), 'twitch-extension-edition.json');
-}
-
-function twitchExtensionCompanionsPath(): string {
-  return path.join(app.getPath('userData'), 'twitch-extension-companions.json');
-}
-
-async function loadTwitchExtensionCompanions(): Promise<TwitchExtensionCompanionSettings> {
-  try {
-    const saved = JSON.parse(await readFile(twitchExtensionCompanionsPath(), 'utf8')) as unknown;
-    return validateTwitchExtensionCompanions(saved);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`Could not read the Twitch companion settings: ${(error as Error).message}`);
-  }
-  try {
-    const legacy = JSON.parse(await readFile(twitchExtensionEditionPath(), 'utf8')) as { edition?: unknown };
-    return validateTwitchExtensionCompanions(legacy.edition);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaultTwitchExtensionCompanions();
-    throw new Error(`Could not migrate the legacy Twitch Extension edition: ${(error as Error).message}`);
-  }
-}
-
-async function saveTwitchExtensionCompanions(value: unknown): Promise<TwitchExtensionCompanionSettings> {
-  const companions = validateTwitchExtensionCompanions(value);
-  await mkdir(path.dirname(twitchExtensionCompanionsPath()), { recursive: true });
-  await writeFile(twitchExtensionCompanionsPath(), `${JSON.stringify(companions, null, 2)}\n`, { mode: 0o600 });
-  if (bridge && !localExtension) {
-    const credentials = await loadHostedExtensionCredentials();
-    await bridge.configureExtensionRelay(credentials ? hostedExtensionRelayOptions(credentials, companions) : undefined);
-  }
-  return companions;
-}
-
 async function loadHostedExtensionCredentials(): Promise<HostedExtensionCredentials | null> {
   if (!safeStorage.isEncryptionAvailable()) return null;
   try {
@@ -525,14 +486,9 @@ async function saveHostedExtensionCredentials(credentials: HostedExtensionCreden
 }
 
 async function getHostedExtensionStatus(): Promise<HostedExtensionStatus> {
-  const [credentials, companions] = await Promise.all([
-    loadHostedExtensionCredentials().catch(() => null),
-    loadTwitchExtensionCompanions().catch(() => defaultTwitchExtensionCompanions())
-  ]);
+  const credentials = await loadHostedExtensionCredentials().catch(() => null);
   return {
     paired: Boolean(credentials),
-    companions,
-    extensionEdition: legacyEditionForCompanions(companions),
     defaultEbsBaseUrl: OFFICIAL_HOSTED_EBS_URL,
     ...(credentials ? {
       ebsBaseUrl: credentials.ebsBaseUrl,
@@ -547,8 +503,8 @@ async function getHostedExtensionStatus(): Promise<HostedExtensionStatus> {
 
 async function restoreHostedExtensionRelay(): Promise<void> {
   if (!bridge || localExtension) return;
-  const [credentials, companions] = await Promise.all([loadHostedExtensionCredentials(), loadTwitchExtensionCompanions()]);
-  await bridge.configureExtensionRelay(credentials ? hostedExtensionRelayOptions(credentials, companions) : undefined);
+  const credentials = await loadHostedExtensionCredentials();
+  await bridge.configureExtensionRelay(credentials ? hostedExtensionRelayOptions(credentials) : undefined);
 }
 
 function giphyCredentialPath(): string {
@@ -1150,15 +1106,6 @@ function registerDesktopHandlers(): void {
 
   handleDesktop('studio:get-local-extension-status', () => getLocalExtensionStatus());
   handleDesktop('studio:get-hosted-extension-status', () => getHostedExtensionStatus());
-  handleDesktop('studio:set-twitch-extension-companions', async (_event, value: unknown) => {
-    await saveTwitchExtensionCompanions(value);
-    return getHostedExtensionStatus();
-  });
-  // Keep the old IPC route during the 1.5.1 rollout so older renderer bundles can migrate safely.
-  handleDesktop('studio:set-twitch-extension-edition', async (_event, value: unknown) => {
-    await saveTwitchExtensionCompanions(value);
-    return getHostedExtensionStatus();
-  });
   handleDesktop('studio:pair-hosted-extension', async (_event, input: { ebsBaseUrl?: unknown }) => {
     if (!bridge) throw new Error('Tempest Bridge is not running.');
     if (!broadcasterCredentialStore?.available) throw new Error('Windows credential encryption is unavailable.');
@@ -1209,7 +1156,7 @@ function registerDesktopHandlers(): void {
       await stopLocalExtension();
       await saveHostedExtensionCredentials(credentials);
       await syncHostedExtensionPanelDesign(credentials, await loadTwitchPanelDesign());
-      await bridge.configureExtensionRelay(hostedExtensionRelayOptions(credentials, await loadTwitchExtensionCompanions()));
+      await bridge.configureExtensionRelay(hostedExtensionRelayOptions(credentials));
       return getHostedExtensionStatus();
     } catch (error) {
       hostedExtensionLastError = (error as Error).message;

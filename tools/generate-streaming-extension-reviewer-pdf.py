@@ -63,7 +63,7 @@ def draw_page(canvas, doc):
     canvas.line(0.58 * inch, 0.48 * inch, letter[0] - 0.58 * inch, 0.48 * inch)
     canvas.setFont(FONT, 7.5)
     canvas.setFillColor(MUTED)
-    canvas.drawString(0.58 * inch, 0.27 * inch, "TEMPEST STREAMING  •  TWITCH REVIEW WALKTHROUGH  •  v0.1.1")
+    canvas.drawString(0.58 * inch, 0.27 * inch, "TEMPEST STREAMING  •  TWITCH REVIEW WALKTHROUGH  •  v0.1.2")
     canvas.drawRightString(letter[0] - 0.58 * inch, 0.27 * inch, f"PAGE {doc.page}")
     canvas.restoreState()
 
@@ -131,7 +131,7 @@ story += [
     section_label("Twitch Extension reviewer guide"),
     P("Tempest Streaming", title),
     P("A clear, two-minute path to test the free Video Overlay companion for Tempest Streaming Studio.", subtitle),
-    callout("AT A GLANCE", "<b>Version:</b> 0.1.1 &nbsp;&nbsp;•&nbsp;&nbsp; <b>Surface:</b> Video Overlay &nbsp;&nbsp;•&nbsp;&nbsp; <b>Viewer account:</b> Twitch only &nbsp;&nbsp;•&nbsp;&nbsp; <b>Paid flow:</b> None", GREEN),
+    callout("AT A GLANCE", "<b>Version:</b> 0.1.2 &nbsp;&nbsp;•&nbsp;&nbsp; <b>Surface:</b> Video Overlay &nbsp;&nbsp;•&nbsp;&nbsp; <b>Viewer account:</b> Twitch only &nbsp;&nbsp;•&nbsp;&nbsp; <b>Paid flow:</b> None", GREEN),
     Spacer(1, 0.18 * inch),
     section_label("What it is"),
     P("One control deck over the Twitch video", heading),
@@ -141,14 +141,14 @@ story += [
     section_label("Signal path"),
 ]
 
-flow = Table([[flow_card("1", "TWITCH VIEWER", "Opens ACTIONS and selects a control."), flow_card("2", "TEMPEST SIGNAL", "Carries the channel-scoped action request."), flow_card("3", "STUDIO + UNIFIED STAGE", "Validates it and renders the result on stream.")]], colWidths=[2.12 * inch] * 3, hAlign="CENTER")
+flow = Table([[flow_card("1", "TWITCH VIEWER", "Opens the lightning tab and selects a control."), flow_card("2", "TEMPEST SIGNAL", "Carries the channel-scoped action request."), flow_card("3", "STUDIO + UNIFIED STAGE", "Validates it and renders the result on stream.")]], colWidths=[2.12 * inch] * 3, hAlign="CENTER")
 flow.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]))
 story += [flow, Spacer(1, 0.15 * inch), callout("NO EXTRA LOGIN", "Viewers do not create a Tempest account. Twitch authorization supplies the identity used for access rules, per-viewer cooldowns, and attribution."), Spacer(1, 0.22 * inch)]
 
 story += [section_label("Reviewer test"), P("Verify an action in under two minutes", heading)]
 steps = [
     ("1", "Open the live review channel with Tempest Streaming activated in the Video Overlay slot."),
-    ("2", "Reveal the Extension over the Twitch player, then select <b>ACTIONS</b>."),
+    ("2", "Reveal the Extension over the Twitch player, then open the <b>lightning tab</b>."),
     ("3", "Confirm the header reads <b>STUDIO ONLINE</b> and action cards are visible."),
     ("4", "Select any available action. If a targeting grid appears, click or tap the desired point on the video."),
     ("5", "Confirm the accepted message in the Extension and the resulting effect in the stream video."),
@@ -158,7 +158,7 @@ story += [Spacer(1, 0.08 * inch), callout("PASS CONDITION", "The action is accep
 
 status_data = [
     [P("STATUS", small_bold), P("WHAT IT MEANS", small_bold), P("EXPECTED REVIEW ACTION", small_bold)],
-    [P("STUDIO ONLINE", small_bold), P("The creator's desktop Studio is connected.", small), P("Open ACTIONS and select an available card.", small)],
+    [P("STUDIO ONLINE", small_bold), P("The creator's desktop Studio is connected.", small), P("Open the lightning tab and select an available card.", small)],
     [P("STUDIO OFFLINE", small_bold), P("Studio is not connected right now.", small), P("This is a valid offline state; request a scheduled live test if needed.", small)],
     [P("LOCKED", small_bold), P("The broadcaster restricted this action.", small), P("Choose an unrestricted card.", small)],
     [P("COOLDOWN", small_bold), P("The action recently ran.", small), P("Wait for the shown timer or choose another card.", small)],
@@ -217,20 +217,14 @@ story += [bullet(item) for item in security]
 story += [Spacer(1, 0.1 * inch), KeepTogether([section_label("Review availability"), callout("PUBLIC EBS", "Tempest Signal remains available continuously. If a live encoded-stream demonstration is needed, reply through the review thread so Studio, Unified Stage, and a test stream can be kept online for the review window.", GREEN)]), Spacer(1, 0.2 * inch)]
 
 changes = [
-    "Added the Tempest Streaming Video Overlay action deck.",
-    "Added free on-stream actions and click/tap placement.",
-    "Added Studio-managed feature routing, group access, and cooldowns.",
-    "Added poll, 3D dice, effect, and current-stream controls.",
-    "Added Studio-managed colors and presentation settings.",
-    "Added Twitch-hosted quick preferences for deck position, starting view, and action-count visibility.",
-    "Added explicit online/offline and action-result feedback.",
-    "Added this complete quick-start and reviewer test to the Extension configuration view.",
-    "Fixed the Twitch configuration surface so it displays the quick preferences and setup walkthrough.",
+    "Open the overlay from a lightning tab on the edge of the player.",
+    "Search or filter the action deck by category and scroll through its cards.",
+    "Use the compact action layout in the video component.",
 ]
-story += [KeepTogether([section_label("Version 0.1.1"), P("Change log", heading)])]
+story += [KeepTogether([section_label("Version 0.1.2"), P("Change log", heading)])]
 story += [bullet(item) for item in changes]
 story += [Spacer(1, 0.16 * inch), section_label("Submission field - copy/paste")]
-copy_text = ("Tempest Streaming is a free Video Overlay companion for Tempest Streaming Studio. To test it, open the live review channel, reveal the Extension over the Twitch player, select ACTIONS, confirm STUDIO ONLINE, and select any available action. If a targeting grid appears, click or tap a point on the video. The Extension will confirm acceptance and the result will appear in the stream video through Studio's Unified Stage Browser Source. No separate viewer account or test credentials are required. STUDIO OFFLINE is the expected state when the broadcaster's desktop Studio is not connected. The configuration page includes the full setup and reviewer walkthrough.")
+copy_text = ("Tempest Streaming is a free Video Overlay companion for Tempest Streaming Studio. To test it, open the live review channel, reveal the Extension over the Twitch player, open the lightning tab, confirm STUDIO ONLINE, and select any available action. If a targeting grid appears, click or tap a point on the video. The Extension will confirm acceptance and the result will appear in the stream video through Studio's Unified Stage Browser Source. No separate viewer account or test credentials are required. STUDIO OFFLINE is the expected state when the broadcaster's desktop Studio is not connected. The configuration page includes the full setup and reviewer walkthrough.")
 copy_box = Table([[P(copy_text, small)]], colWidths=[6.65 * inch])
 copy_box.setStyle(TableStyle([
     ("BACKGROUND", (0, 0), (-1, -1), SURFACE_2),

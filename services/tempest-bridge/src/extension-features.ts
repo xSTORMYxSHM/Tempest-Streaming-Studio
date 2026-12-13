@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+// Read either historical destination as enabled for the single Mainframe listing.
 export type TwitchExtensionDestination = 'mainframe' | 'streaming';
 
 export interface TwitchExtensionFeatureDefinition {
@@ -28,11 +29,10 @@ const clone = <T>(value: T): T => structuredClone(value);
 
 function normalizeDestinations(value: unknown): TwitchExtensionDestination[] {
   if (!Array.isArray(value)) throw new Error('Extension feature destinations must be an array.');
-  const destinations = [...new Set(value.map((entry) => String(entry)))] as string[];
-  if (destinations.some((entry) => !destinationOrder.includes(entry as TwitchExtensionDestination))) {
+  if (value.some((entry) => entry !== 'mainframe' && entry !== 'streaming')) {
     throw new Error('Extension feature destinations may contain only mainframe or streaming.');
   }
-  return destinationOrder.filter((entry) => destinations.includes(entry));
+  return value.length ? ['mainframe'] : [];
 }
 
 function sameDestinations(left: TwitchExtensionDestination[], right: TwitchExtensionDestination[]): boolean {

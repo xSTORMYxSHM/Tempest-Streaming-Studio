@@ -83,6 +83,26 @@ export const blackHoleWorkflow: TempestWorkflowDefinition = {
   ]
 };
 
+const stormframeViewerDance: TempestWorkflowAction = {
+  id: 'stormframe-viewer-dance',
+  name: 'Stormframe viewer dance',
+  target: 'com.tempestmainframe.stormframe',
+  capability: 'avatar.dance.play',
+  forwardInteractionPayload: true,
+  whenPayload: { field: 'stormframeDanceEnabled', equals: true, ifMissing: false },
+  lease: { durationMs: 60000, durationInput: 'durationMs' }
+};
+
+const stormframeViewerExpression: TempestWorkflowAction = {
+  id: 'stormframe-viewer-expression',
+  name: 'Stormframe viewer expression',
+  target: 'com.tempestmainframe.stormframe',
+  capability: 'avatar.expression.apply',
+  forwardInteractionPayload: true,
+  whenPayload: { field: 'stormframeExpressionEnabled', equals: true, ifMissing: false },
+  lease: { durationMs: 60000, durationInput: 'durationMs' }
+};
+
 export const soundAlertPerformanceWorkflow: TempestWorkflowDefinition = {
   schemaVersion: 1,
   id: 'com.tempestmainframe.workflow.sound-alert-performance',
@@ -94,6 +114,8 @@ export const soundAlertPerformanceWorkflow: TempestWorkflowDefinition = {
   concurrencyGroup: 'avatar-performance',
   maximumConcurrent: 1,
   actions: [
+    stormframeViewerDance,
+    stormframeViewerExpression,
     {
       id: 'warudo-performance',
       name: 'Warudo performance cue',
@@ -177,6 +199,8 @@ export const twitchAlertReactionWorkflow: TempestWorkflowDefinition = {
   concurrencyGroup: 'twitch-alert-reaction',
   maximumConcurrent: 8,
   actions: [
+    stormframeViewerDance,
+    stormframeViewerExpression,
     {
       id: 'stormframe-audiolink-audio',
       name: 'Stormframe AudioLink alert audio',

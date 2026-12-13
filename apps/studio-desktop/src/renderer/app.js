@@ -94,7 +94,7 @@
     { section: 'chatoverlay', group: 'overlays', description: 'Control on-stream chat messages, emotes, and Emote Wall.', keywords: 'popup chat bttv ffz 7tv pyramid' },
     { section: 'discordvoice', group: 'overlays', description: 'Place Discord voice guests on the broadcast canvas.', keywords: 'call speaking avatar voice images' },
     { section: 'assets', group: 'overlays', description: 'Import, organize, preview, and reuse local alert media.', keywords: 'library sounds images video files' },
-    { section: 'twitch', group: 'extensions', description: 'Connect Twitch and manage companion Extension routing.', keywords: 'account oauth mainframe streaming extension' },
+    { section: 'twitch', group: 'extensions', description: 'Connect Twitch and manage Mainframe layouts.', keywords: 'account oauth mainframe streaming extension' },
     { section: 'extensiondesigner', group: 'extensions', description: 'Choose the Twitch panel theme and viewer-facing modules.', keywords: 'panel design colors modules channel' },
     { section: 'dualformat', group: 'extensions', description: 'Prepare Twitch horizontal and mobile-first vertical output.', keywords: 'vertical mobile enhanced broadcast' },
     { section: 'api', group: 'connect', description: 'Connect Warudo, VTube Studio, Stormframe, and avatar apps.', keywords: 'vtuber live2d avatar integrations' },
@@ -467,11 +467,20 @@
     return `expression:${action}`;
   }
 
+  function updateStormframeChoices(id, names) {
+    const list = document.getElementById(id);
+    const choices = Array.isArray(names) ? names.filter((name) => typeof name === 'string') : [];
+    if (choices.length === list.options.length && choices.every((name, index) => list.options[index].value === name)) return;
+    list.replaceChildren(...choices.map((name) => new Option(name, name)));
+  }
+
   function interactionAvatarRouteLabel(alert) {
     const routes = [];
     if (alert.warudoEnabled) routes.push('WARUDO');
     if (alert.vtubeStudioEnabled) routes.push('VTUBE STUDIO');
     if (alert.tempest2dEnabled) routes.push('TEMPEST 2D');
+    if (alert.stormframeDance) routes.push('STORMFRAME DANCE');
+    if (alert.stormframeExpression) routes.push('STORMFRAME EXPRESSION');
     if (alert.stormframeAudioLinkEnabled) routes.push('STORMFRAME AUDIOLINK');
     return routes.length ? `${routes.join(' + ')} + OVERLAY` : 'OVERLAY';
   }
@@ -1672,6 +1681,8 @@
         <label>Expression name<input data-alert-tempest2d-action="${escapeHtml(alert.id)}" maxlength="128" placeholder="Happy" value="${escapeHtml(tempest2dActionInputValue(alert.tempest2dAction))}" /></label>
         <small>Use the exact imported expression name. It resets at maximum runtime. Advanced controls may use <code>motion:</code> or <code>parameter:</code>.</small>
       </div>
+      <label>Stormframe dance<input data-alert-stormframe-dance="${escapeHtml(alert.id)}" list="stormframeDanceChoices" maxlength="128" placeholder="None" value="${escapeHtml(alert.stormframeDance || '')}" /></label>
+      <label>Stormframe expression<input data-alert-stormframe-expression="${escapeHtml(alert.id)}" list="stormframeExpressionChoices" maxlength="128" placeholder="None" value="${escapeHtml(alert.stormframeExpression || '')}" /></label>
       <label class="interaction-integration-toggle compact"><input data-alert-stormframe-audiolink-enabled="${escapeHtml(alert.id)}" type="checkbox" ${alert.stormframeAudioLinkEnabled ? 'checked' : ''} /><span><strong>Play through Stormframe AudioLink</strong><small>Play this MP3, WAV, or OGG inside Stormframe so reactive avatar materials respond.</small></span></label>
       <details class="interaction-routing-details"><summary>Request + Broadcast routing</summary><div class="alert-settings-groups">
         <div class="alert-settings-group"><span>REQUEST</span><div class="sound-alert-settings">
@@ -1856,6 +1867,8 @@
         <label>Expression name<input data-twitch-tempest2d-action="${escapeHtml(alert.id)}" maxlength="128" placeholder="Surprised" value="${escapeHtml(tempest2dActionInputValue(alert.tempest2dAction))}" /></label>
         <small>Use the exact imported expression name. It resets at maximum runtime. Advanced controls may use <code>motion:</code> or <code>parameter:</code>.</small>
       </div>
+      <label>Stormframe dance<input data-twitch-stormframe-dance="${escapeHtml(alert.id)}" list="stormframeDanceChoices" maxlength="128" placeholder="None" value="${escapeHtml(alert.stormframeDance || '')}" /></label>
+      <label>Stormframe expression<input data-twitch-stormframe-expression="${escapeHtml(alert.id)}" list="stormframeExpressionChoices" maxlength="128" placeholder="None" value="${escapeHtml(alert.stormframeExpression || '')}" /></label>
       <label class="interaction-integration-toggle compact"><input data-twitch-stormframe-audiolink-enabled="${escapeHtml(alert.id)}" type="checkbox" ${alert.stormframeAudioLinkEnabled ? 'checked' : ''} /><span><strong>Play through Stormframe AudioLink</strong><small>Play this MP3, WAV, or OGG inside Stormframe so reactive avatar materials respond.</small></span></label>
       <div class="twitch-variant-summary"><span>VARIANTS</span><strong>${(alert.alertVariants || []).filter((variant) => variant.enabled).length} active · ${(alert.alertVariants || []).length} total</strong><small>Amount, tier, tenure, raid size, or reward rules</small></div>
       <div class="sound-alert-actions twitch-alert-actions"><button data-twitch-visual-save="${escapeHtml(alert.id)}">Save Alert</button><button data-twitch-alert-design="${escapeHtml(alert.id)}">Customize Design</button><button data-export-twitch-alert-pack="${escapeHtml(alert.id)}">Export Pack</button>${variantConditionChoices(alert.topic).length ? `<button data-twitch-alert-variants="${escapeHtml(alert.id)}">Manage Variants${(alert.alertVariants || []).length ? ` (${(alert.alertVariants || []).length})` : ''}</button>` : '<button disabled title="This event has no amount, tier, tenure, raid-size, or reward field">Variants unavailable</button>'}<button data-twitch-alert-audio="${escapeHtml(alert.id)}">Assign Sound</button><button data-twitch-visual-file="${escapeHtml(alert.id)}">Assign Visual</button><button data-giphy-alert-target="twitch|${escapeHtml(alert.id)}">GIPHY Visual</button><button data-twitch-visual-toggle="${escapeHtml(alert.id)}">${alert.enabled ? 'Disable' : 'Enable'}</button><button class="primary-button" data-twitch-visual-preview="${escapeHtml(alert.id)}">Preview Base Alert</button></div>
@@ -2854,41 +2867,25 @@
   function renderHostedExtension() {
     const hosted = state.hostedExtension || {};
     const paired = Boolean(hosted.paired);
-    const companions = hosted.companions || (hosted.extensionEdition === 'bits'
-      ? { schemaVersion: 1, mainframe: false, streaming: true }
-      : { schemaVersion: 1, mainframe: true, streaming: false });
-    const companionNames = [companions.mainframe && 'Tempest Mainframe', companions.streaming && 'Tempest Streaming'].filter(Boolean);
-    const companionLabel = companionNames.length === 2 ? 'Both companion Extensions' : companionNames[0] || 'No companion Extension';
     const authorized = state.twitch?.oauth?.state === 'authorized';
     const officialTwitchAuthorization = state.twitch?.clientIdMode === 'official';
     const relayState = String(state.twitch?.connections?.extensionRelay || 'not-configured').replaceAll('-', ' ').toUpperCase();
     const relaySync = state.twitch?.extensionRelaySync;
-    const relayCompanionsMatch = !relaySync?.companions || (relaySync.companions.mainframe === companions.mainframe && relaySync.companions.streaming === companions.streaming);
-    const relaySynced = paired && relayState === 'CONNECTED' && relaySync?.state === 'synced' && relayCompanionsMatch;
-    const relayPublishing = paired && relayState === 'CONNECTED' && !relaySynced;
-    $('#twitchCompanionMainframe').checked = companions.mainframe;
-    $('#twitchCompanionStreaming').checked = companions.streaming;
-    const companionState = (enabled) => !enabled ? 'DISABLED' : relaySynced ? 'CATALOG SYNCED' : relayPublishing ? 'PUBLISHING…' : paired ? 'PAIRED · WAITING FOR RELAY' : 'ENABLED LOCALLY';
-    $('#twitchCompanionMainframeState').textContent = companionState(companions.mainframe);
-    $('#twitchCompanionStreamingState').textContent = companionState(companions.streaming);
-    const enabledLabel = companions.mainframe && companions.streaming ? 'BOTH' : companions.mainframe ? 'MAINFRAME' : 'STREAMING';
-    $('#twitchExtensionEditionBadge').textContent = relaySynced ? `${enabledLabel} SYNCED` : relayPublishing ? 'PUBLISHING' : `${enabledLabel} ENABLED`;
-    $('#twitchExtensionEditionBadge').classList.toggle('offline', paired && relayState !== 'CONNECTED');
-    $('#twitchExtensionEditionMessage').textContent = relaySynced
-      ? `${companionLabel} ${companionNames.length === 1 ? 'is' : 'are'} confirmed by Tempest Signal with ${relaySync.itemCount} published signal${relaySync.itemCount === 1 ? '' : 's'}. Studio is the shared configuration source.`
-      : relayPublishing ? `Publishing ${companionLabel.toLowerCase()} and the current Studio signal catalog to Tempest Signal…`
-        : `${companionLabel} ${companionNames.length === 1 ? 'is' : 'are'} enabled locally. Pair and connect Tempest Signal to publish this configuration.`;
+    const relaySynced = paired && relayState === 'CONNECTED' && relaySync?.state === 'synced';
+    const catalogBadge = $('#mainframeCatalogBadge');
+    catalogBadge.textContent = relaySynced ? 'CATALOG SYNCED' : paired && relayState === 'CONNECTED' ? 'PUBLISHING' : paired ? 'WAITING FOR RELAY' : 'NOT PAIRED';
+    catalogBadge.classList.toggle('offline', relayState !== 'CONNECTED');
     $('#hostedExtensionBadge').textContent = paired ? (relayState === 'CONNECTED' ? 'PAIRED + ONLINE' : 'PAIRED') : 'NOT PAIRED';
     $('#hostedExtensionBadge').classList.toggle('offline', !paired || relayState !== 'CONNECTED');
     $('#hostedExtensionCredentialState').textContent = paired ? 'WINDOWS ENCRYPTED' : 'NOT ISSUED';
     $('#hostedExtensionChannelState').textContent = hosted.channel?.login ? `@${hosted.channel.login}` : hosted.channel?.id || '—';
     $('#hostedExtensionRelayState').textContent = relayState;
     $('#pairHostedExtension').disabled = !authorized || hosted.credentialStorage === 'unavailable' || paired || !officialTwitchAuthorization;
-    $('#pairHostedExtension').textContent = 'Connect Companion Extensions';
+    $('#pairHostedExtension').textContent = 'Connect Mainframe';
     $('#switchHostedExtensionToOfficialTwitch').hidden = paired || officialTwitchAuthorization;
     $('#revokeHostedExtension').disabled = !paired;
     $('#hostedExtensionMessage').textContent = paired
-      ? relayState === 'CONNECTED' ? `${companionLabel} ${companionNames.length === 1 ? 'is' : 'are'} active. Studio publishes one shared safety policy and destination-filtered catalog automatically.` : `The channel installation is paired for ${companionLabel.toLowerCase()}. Studio will keep retrying the hosted relay connection.`
+      ? relaySynced ? 'Tempest Signal confirmed your Mainframe catalog.' : 'Studio will publish your Mainframe catalog when Tempest Signal is ready.'
       : !officialTwitchAuthorization ? 'The public Extension requires the built-in Tempest Twitch application. Switch sign-in once, reconnect Twitch, then connect your channel.'
         : hosted.lastError || (!authorized ? 'Authorize your broadcaster account above before pairing the public Extension service.'
           : 'Tempest Signal is built in. Pair once and Studio will store the per-installation relay credential with Windows encryption.');
@@ -2906,11 +2903,10 @@
       const heading = group === previousGroup ? '' : `<div class="extension-feature-group">${escapeHtml(group)}</div>`;
       previousGroup = group;
       const destinations = new Set(feature.destinations || []);
-      return `${heading}<div class="extension-feature-row ${feature.customized ? 'customized' : ''}" data-extension-feature-row="${escapeHtml(feature.id)}"><div><strong>${escapeHtml(feature.name)}</strong><small>${escapeHtml(feature.description || feature.id)}</small></div><label><input type="checkbox" data-extension-feature-destination="mainframe" data-extension-feature-id="${escapeHtml(feature.id)}" ${destinations.has('mainframe') ? 'checked' : ''} /> PANEL</label><label><input type="checkbox" data-extension-feature-destination="streaming" data-extension-feature-id="${escapeHtml(feature.id)}" ${destinations.has('streaming') ? 'checked' : ''} /> OVERLAY</label></div>`;
+      return `${heading}<div class="extension-feature-row ${feature.customized ? 'customized' : ''}" data-extension-feature-row="${escapeHtml(feature.id)}"><div><strong>${escapeHtml(feature.name)}</strong><small>${escapeHtml(feature.description || feature.id)}</small></div><label><input type="checkbox" data-extension-feature-destination="mainframe" data-extension-feature-id="${escapeHtml(feature.id)}" ${destinations.has('mainframe') ? 'checked' : ''} /> ENABLED</label></div>`;
     }).join('') : 'No viewer-facing Extension features are available.';
     const mainframeCount = features.filter((feature) => feature.destinations?.includes('mainframe')).length;
-    const streamingCount = features.filter((feature) => feature.destinations?.includes('streaming')).length;
-    $('#extensionFeaturePlacementStatus').textContent = `${mainframeCount} feature${mainframeCount === 1 ? '' : 's'} in Mainframe · ${streamingCount} feature${streamingCount === 1 ? '' : 's'} in Streaming. Changes publish to Tempest Signal automatically.`;
+    $('#extensionFeaturePlacementStatus').textContent = `${mainframeCount} action${mainframeCount === 1 ? '' : 's'} enabled for Mainframe.`;
   }
 
   async function saveExtensionFeaturePlacement(input) {
@@ -2923,8 +2919,7 @@
       const index = state.extensionFeatures.features.findIndex((feature) => feature.id === id);
       if (index >= 0) state.extensionFeatures.features[index] = result.feature;
       renderExtensionFeaturePlacement();
-      const placement = destinations.length === 2 ? 'both Extensions' : destinations[0] === 'mainframe' ? 'the Mainframe panel' : destinations[0] === 'streaming' ? 'the Streaming overlay' : 'both Extensions';
-      toast(destinations.length ? `${result.feature.name} is now available in ${placement}.` : `${result.feature.name} is hidden from both Extensions.`);
+      toast(`${result.feature.name} is ${destinations.length ? 'enabled' : 'hidden'} in Mainframe.`);
     } catch (error) {
       await refresh({ quiet: true });
       toast(error.message, true);
@@ -2955,7 +2950,7 @@
       : local.certificateProvider === 'windows-native' ? 'WINDOWS HTTPS' : 'CERT FILE READY';
     $('#localExtensionCertificateState').textContent = local.certificateAvailable ? certificateProvider : 'NOT READY';
     $('#localExtensionChannelState').textContent = local.channelId || accountChannelId || '—';
-    $('#localExtensionPanelUrl').textContent = local.panelUrl || 'https://localhost:8080/panel.html';
+    $('#localExtensionPanelUrl').textContent = local.panelUrl || 'https://localhost:8080/video_overlay.html';
     $('#localExtensionSecret').placeholder = local.secretStored ? 'Stored securely; leave blank to reuse' : 'Paste once; stored with Windows encryption';
     $('#startLocalExtension').disabled = Boolean(local.running) || !Boolean(local.certificateAvailable);
     $('#stopLocalExtension').disabled = !local.running;
@@ -2972,10 +2967,10 @@
         ? `Trusted local HTTPS is ready through verified mkcert ${local.certificateProviderVersion || ''}${certificateExpiry ? ` until ${certificateExpiry}` : ''}.`
         : `Local HTTPS is ready${certificateExpiry ? ` until ${certificateExpiry}` : ''}.`;
     $('#localExtensionMessage').textContent = local.lastError || (local.running
-      ? 'Your single-channel Extension services are running. Refresh the installed Twitch panel to send signals into Studio.'
-      : !local.certificateAvailable ? 'Prepare the trusted localhost certificate once, then start the Local Panel.'
-        : local.secretStored ? `${certificateReadyMessage} The Extension secret is stored with Windows encryption; start the Local Panel whenever you want to test it.`
-          : `${certificateReadyMessage} Paste the revealed Extension Secret once; Studio will encrypt it and start the panel services without PowerShell.`);
+      ? 'The local extension is running. Refresh Mainframe on Twitch to test viewer actions.'
+      : !local.certificateAvailable ? 'Select Prepare HTTPS before starting the local extension.'
+        : local.secretStored ? `${certificateReadyMessage} Select Start Local Extension when you’re ready to test.`
+          : `${certificateReadyMessage} Enter the Mainframe extension secret to start the local extension.`);
   }
 
   function parseRewardMappings() {
@@ -3436,7 +3431,7 @@
     try {
       state.hostedExtension = await window.tempestStudio.pairHostedExtension({});
       await refresh({ quiet: true });
-      toast(`Twitch companion Extensions connected to @${state.hostedExtension.channel?.login || 'your channel'}.`);
+      toast(`Tempest Mainframe connected to @${state.hostedExtension.channel?.login || 'your channel'}.`);
     } catch (error) {
       state.hostedExtension = await window.tempestStudio.getHostedExtensionStatus().catch(() => state.hostedExtension);
       renderHostedExtension();
@@ -3637,7 +3632,7 @@
 
   async function openDesignedPanel() {
     try { await window.tempestStudio.openLocalExtensionPanel(); }
-    catch (error) { toast(`${error.message} Start the Local Panel from Twitch first.`, true); }
+    catch (error) { toast(`${error.message} Start the local extension from Twitch + Mainframe first.`, true); }
   }
 
   function renderBridgeStatus(online) {
@@ -3904,34 +3899,6 @@
     renderUpdateStatus();
   }
 
-  async function saveTwitchExtensionCompanions(event) {
-    const inputs = [...document.querySelectorAll('input[name="twitchExtensionCompanion"]')];
-    const companions = {
-      schemaVersion: 1,
-      mainframe: $('#twitchCompanionMainframe').checked,
-      streaming: $('#twitchCompanionStreaming').checked
-    };
-    if (!companions.mainframe && !companions.streaming) {
-      event.currentTarget.checked = true;
-      return toast('Keep at least one Twitch companion Extension enabled.', true);
-    }
-    inputs.forEach((input) => { input.disabled = true; });
-    $('#twitchExtensionEditionBadge').textContent = 'PUBLISHING';
-    try {
-      state.hostedExtension = await window.tempestStudio.setTwitchExtensionCompanions(companions);
-      state.twitch = await api('/v1/integrations/twitch');
-      renderHostedExtension();
-      renderLocalExtension();
-      const label = companions.mainframe && companions.streaming ? 'Both Twitch companions' : companions.mainframe ? 'Tempest Mainframe' : 'Tempest Streaming';
-      toast(`${label} enabled and publishing.`);
-    } catch (error) {
-      state.hostedExtension = await window.tempestStudio.getHostedExtensionStatus().catch(() => state.hostedExtension);
-      renderHostedExtension();
-      renderLocalExtension();
-      toast(error.message, true);
-    } finally { inputs.forEach((input) => { input.disabled = false; }); }
-  }
-
   function renderRuntimeSection(changedKeys) {
     const activeSection = document.querySelector('.page.active')?.id;
     const changed = (...keys) => !changedKeys || keys.some((key) => changedKeys.has(key));
@@ -3955,8 +3922,8 @@
       renderEmoteWall();
     } else if (activeSection === 'discordvoiceSection' && changed('discordVoice', 'discordRpc', 'hostedDiscord')) renderDiscordVoice();
     else if (activeSection === 'interactivestageSection' && changed('unifiedStage', 'interactiveStage')) renderInteractiveStage();
-    else if (activeSection === 'twitchSection' && changed('localExtension', 'hostedExtension')) {
-      renderLocalExtension();
+    else if (activeSection === 'twitchSection' && changed('twitch', 'localExtension', 'hostedExtension', 'extensionFeatures')) {
+      if (changed('twitch', 'localExtension')) renderLocalExtension();
       renderHostedExtension();
     } else if (activeSection === 'chatbotSection' && changed('chatbot')) renderChatbot();
     else if (activeSection === 'dualformatSection' && changed('runtimeSummary', 'visualAlerts')) renderDualFormat();
@@ -4054,6 +4021,9 @@
         const summary = refreshed.runtimeSummary;
         state.health = summary.health;
         state.connections = summary.connections || [];
+        const stormframe = state.connections.find((entry) => entry.applicationId === 'com.tempestmainframe.stormframe');
+        updateStormframeChoices('stormframeDanceChoices', stormframe?.status?.danceNames);
+        updateStormframeChoices('stormframeExpressionChoices', stormframe?.status?.expressionNames);
         state.dualFormat = summary.dualFormat;
         state.simulcast = summary.simulcast;
         state.runs = summary.runs || [];
@@ -4235,7 +4205,7 @@
       if (existing) {
         if (!confirm(`${existing.name} already handles ${alert.topic}${subscriptionVariant ? ` (${subscriptionVariant})` : ''}. Replace its design, media, timing, and variants with ${imported.name}?`)) return;
         await registerManagedManifests(imported.assets);
-        await updateTwitchVisualAlert(existing.id, { enabled: alert.enabled !== false, tempest2dEnabled: alert.tempest2dEnabled === true, tempest2dAction: alert.tempest2dAction || '', durationMs: alert.durationMs, audioUri: alert.audioUri || null, volume: alert.volume, visualUri: alert.visualUri || null, accent: alert.accent, design: alert.design, alertVariants: alert.alertVariants || [] }, `${imported.name} imported into ${existing.name}.`);
+        await updateTwitchVisualAlert(existing.id, { enabled: alert.enabled !== false, tempest2dEnabled: alert.tempest2dEnabled === true, tempest2dAction: alert.tempest2dAction || '', stormframeDance: alert.stormframeDance || '', stormframeExpression: alert.stormframeExpression || '', stormframeAudioLinkEnabled: alert.stormframeAudioLinkEnabled === true, durationMs: alert.durationMs, audioUri: alert.audioUri || null, volume: alert.volume, visualUri: alert.visualUri || null, accent: alert.accent, design: alert.design, alertVariants: alert.alertVariants || [] }, `${imported.name} imported into ${existing.name}.`);
       } else {
         await registerManagedManifests(imported.assets);
         const id = uniqueImportedAlertId('twitch', alert.id || imported.name, state.twitchVisualAlerts.alerts);
@@ -4296,6 +4266,8 @@
         vtubeStudioHotkey: $('#newInteractionVTubeStudioHotkey').value,
         tempest2dEnabled: $('#newInteractionTempest2DEnabled').checked,
         tempest2dAction: tempest2dActionFromInput($('#newInteractionTempest2DAction').value),
+        stormframeDance: $('#newInteractionStormframeDance').value.trim(),
+        stormframeExpression: $('#newInteractionStormframeExpression').value.trim(),
         stormframeAudioLinkEnabled: $('#newInteractionStormframeAudioLinkEnabled').checked,
         durationMs: Math.round(Number($('#newInteractionAlertDuration').value) * 1000),
         visualDurationMs: Math.round(Number($('#newInteractionVisualDuration').value) * 1000),
@@ -4402,6 +4374,8 @@
         ...(topic === 'viewer.subscription.started' ? { variant: $('#newTwitchAlertVariant').value } : {}),
         tempest2dEnabled: $('#newTwitchTempest2DEnabled').checked,
         tempest2dAction: tempest2dActionFromInput($('#newTwitchTempest2DAction').value),
+        stormframeDance: $('#newTwitchStormframeDance').value.trim(),
+        stormframeExpression: $('#newTwitchStormframeExpression').value.trim(),
         stormframeAudioLinkEnabled: $('#newTwitchStormframeAudioLinkEnabled').checked,
         durationMs: Math.round(Number($('#newTwitchAlertDuration').value) * 1000),
         volume: Number($('#newTwitchAlertVolume').value) / 100,
@@ -4627,8 +4601,10 @@
     const accent = document.querySelector(`[data-twitch-visual-accent="${selectorId}"]`).value;
     const tempest2dEnabled = document.querySelector(`[data-twitch-tempest2d-enabled="${selectorId}"]`).checked;
     const tempest2dAction = tempest2dActionFromInput(document.querySelector(`[data-twitch-tempest2d-action="${selectorId}"]`).value);
+    const stormframeDance = document.querySelector(`[data-twitch-stormframe-dance="${selectorId}"]`).value.trim();
+    const stormframeExpression = document.querySelector(`[data-twitch-stormframe-expression="${selectorId}"]`).value.trim();
     const stormframeAudioLinkEnabled = document.querySelector(`[data-twitch-stormframe-audiolink-enabled="${selectorId}"]`).checked;
-    await updateTwitchVisualAlert(id, { durationMs: Math.round(durationSeconds * 1000), volume: volumePercent / 100, accent, tempest2dEnabled, tempest2dAction, stormframeAudioLinkEnabled }, 'Twitch Alert sound, visual, timing, avatar, and AudioLink settings saved.');
+    await updateTwitchVisualAlert(id, { durationMs: Math.round(durationSeconds * 1000), volume: volumePercent / 100, accent, tempest2dEnabled, tempest2dAction, stormframeDance, stormframeExpression, stormframeAudioLinkEnabled }, 'Twitch Alert sound, visual, timing, avatar, and AudioLink settings saved.');
   }
 
   function defaultTwitchDesign() {
@@ -6116,6 +6092,8 @@
     const vtubeStudioHotkey = document.querySelector(`[data-alert-vtube-studio-hotkey="${selectorId}"]`).value;
     const tempest2dEnabled = document.querySelector(`[data-alert-tempest2d-enabled="${selectorId}"]`).checked;
     const tempest2dAction = tempest2dActionFromInput(document.querySelector(`[data-alert-tempest2d-action="${selectorId}"]`).value);
+    const stormframeDance = document.querySelector(`[data-alert-stormframe-dance="${selectorId}"]`).value.trim();
+    const stormframeExpression = document.querySelector(`[data-alert-stormframe-expression="${selectorId}"]`).value.trim();
     const stormframeAudioLinkEnabled = document.querySelector(`[data-alert-stormframe-audiolink-enabled="${selectorId}"]`).checked;
     const durationSeconds = Number(document.querySelector(`[data-alert-duration="${selectorId}"]`).value);
     const viewerSeconds = Number(document.querySelector(`[data-alert-viewer-cooldown="${selectorId}"]`).value);
@@ -6143,6 +6121,8 @@
       vtubeStudioHotkey,
       tempest2dEnabled,
       tempest2dAction,
+      stormframeDance,
+      stormframeExpression,
       stormframeAudioLinkEnabled,
       durationMs: Math.round(durationSeconds * 1000),
       viewerCooldownMs: Math.round(viewerSeconds * 1000),
@@ -6622,7 +6602,6 @@
     $('#sharedChatComposer').addEventListener('submit', sendSharedChatMessage);
     $('#clearSharedChatMessages').addEventListener('click', clearSharedChatMessages);
     $('#startLocalExtension').addEventListener('click', startLocalExtension);
-    document.querySelectorAll('input[name="twitchExtensionCompanion"]').forEach((input) => input.addEventListener('change', saveTwitchExtensionCompanions));
     $('#resetExtensionFeaturePlacement').addEventListener('click', resetExtensionFeaturePlacement);
     $('#pairHostedExtension').addEventListener('click', pairHostedExtension);
     $('#switchHostedExtensionToOfficialTwitch').addEventListener('click', switchHostedExtensionToOfficialTwitch);

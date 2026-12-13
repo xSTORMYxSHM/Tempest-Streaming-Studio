@@ -1,6 +1,6 @@
 {
   "name": "tempest-discord-companion",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "Hosted multi-server Discord companion for Tempest Streaming Studio.",
   "main": "dist/cli.js",

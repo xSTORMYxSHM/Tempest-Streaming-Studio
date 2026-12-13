@@ -22,9 +22,7 @@ for (const relativePath of packageFiles) {
 }
 
 const extensionPackage = JSON.parse(await readFile(path.join(workspace, 'apps/twitch-extension/package.json'), 'utf8'));
-if (extensionPackage.version !== '0.2.1') throw new Error(`apps/twitch-extension/package.json is ${extensionPackage.version}; expected its independent public version 0.2.1.`);
-const streamingExtensionPackage = JSON.parse(await readFile(path.join(workspace, 'apps/twitch-bits-extension/package.json'), 'utf8'));
-if (streamingExtensionPackage.version !== '0.1.1') throw new Error(`apps/twitch-bits-extension/package.json is ${streamingExtensionPackage.version}; expected its independent public version 0.1.1.`);
+if (extensionPackage.version !== '0.2.2') throw new Error(`apps/twitch-extension/package.json is ${extensionPackage.version}; expected its independent public version 0.2.2.`);
 
 for (const relativePath of ['LICENSE', 'TRADEMARKS.md', 'CHANGELOG.md', 'docs/INSTALLATION.md', 'docs/PRIVACY.md', 'docs/THIRD_PARTY_NOTICES.md']) {
   if (!(await stat(path.join(workspace, relativePath))).isFile()) throw new Error(`${relativePath} is missing.`);
@@ -43,7 +41,7 @@ if (!new RegExp(`^version: ['\"]?${expectedVersion.replaceAll('.', '\\.')}['\"]?
 if (!updateMetadata.includes(setupName) || !/^sha512:\s*\S+/m.test(updateMetadata) || !/^\s*size:\s*\d+/m.test(updateMetadata)) throw new Error(`${updateMetadataName} is missing signed installer update metadata.`);
 
 const unpackedResources = path.join(releaseDirectory, 'win-unpacked', 'resources');
-for (const relativePath of ['app.asar', 'twitch-extension/panel.html', 'tools/create-extension-certificate.ps1', 'avatar-controllers/warudo/TempestPerformanceNode.cs']) {
+for (const relativePath of ['app.asar', 'twitch-extension/video_overlay.html', 'twitch-extension/video_component.html', 'tools/create-extension-certificate.ps1', 'avatar-controllers/warudo/TempestPerformanceNode.cs']) {
   if (!(await stat(path.join(unpackedResources, relativePath))).isFile()) throw new Error(`Packaged resource ${relativePath} is missing.`);
 }
 

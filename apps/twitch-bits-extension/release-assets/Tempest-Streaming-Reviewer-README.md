@@ -1,6 +1,6 @@
 # Tempest Streaming — Twitch Review Walkthrough
 
-- Extension version: 0.1.1
+- Extension version: 0.1.2
 - Primary surface: Video Overlay
 - Service endpoint: `https://signal.tempestmainframe.com`
 
@@ -14,7 +14,7 @@ The Extension is the viewer control surface. Tempest Streaming Studio validates 
 
 1. Open the live review channel with the Extension activated in its Video Overlay slot.
 2. Reveal the Tempest Streaming overlay over the Twitch player.
-3. Select **ACTIONS** in the overlay header.
+3. Open the lightning tab at the edge of the video.
 4. Confirm the status reads **STUDIO ONLINE** and that one or more action cards appear.
 5. Select any available action.
 6. If a targeting grid appears, click or tap the desired point on the video.
@@ -66,6 +66,12 @@ All actions are free. This version has no paid flow.
 - The Extension does not ask viewers to create a separate Tempest account.
 - Viewer identity is used only when Twitch provides it and only for authorization, per-viewer cooldowns, and interaction attribution.
 
+## Version 0.1.2 change log
+
+- Open the overlay from a lightning tab on the edge of the player.
+- Search or filter the action deck by category and scroll through its cards.
+- Use the compact action layout in the video component.
+
 ## Version 0.1.1 change log
 
 - Added the Tempest Streaming Video Overlay action deck.
@@ -84,4 +90,4 @@ The public EBS remains available continuously. If Twitch needs a scheduled live 
 
 ## Submission field — copy/paste version
 
-Tempest Streaming is a free Video Overlay companion for Tempest Streaming Studio. To test it, open the live review channel, reveal the Extension over the Twitch player, select ACTIONS, confirm STUDIO ONLINE, and select any available action. If a targeting grid appears, click or tap a point on the video. The Extension will confirm acceptance and the resulting effect will appear in the stream video through Studio's Unified Stage Browser Source. No separate viewer account or test credentials are required. STUDIO OFFLINE is the expected state when the broadcaster's desktop Studio is not connected. The configuration page includes the full broadcaster setup and reviewer walkthrough. All actions are free; this version has no paid flow.
+Tempest Streaming is a free Video Overlay companion for Tempest Streaming Studio. To test it, open the live review channel, reveal the Extension over the Twitch player, open the lightning tab, confirm STUDIO ONLINE, and select any available action. If a targeting grid appears, click or tap a point on the video. The Extension will confirm acceptance and the resulting effect will appear in the stream video through Studio's Unified Stage Browser Source. No separate viewer account or test credentials are required. STUDIO OFFLINE is the expected state when the broadcaster's desktop Studio is not connected. The configuration page includes the full broadcaster setup and reviewer walkthrough. All actions are free; this version has no paid flow.

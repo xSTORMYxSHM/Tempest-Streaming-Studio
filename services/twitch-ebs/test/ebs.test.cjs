@@ -195,7 +195,7 @@ test('reports Studio offline and protects generic interactions with an action al
   assert.equal(forbidden.status, 403);
 });
 
-test('publishes a Tempest Streaming Extension poll and records one identity-linked viewer vote through Studio', async (context) => {
+test('publishes a Mainframe panel poll and records one identity-linked viewer vote through Studio', async (context) => {
   const secret = randomBytes(32);
   const relayToken = randomBytes(32).toString('hex');
   const runtime = await startTwitchEbs({
@@ -548,7 +548,7 @@ test('pairs public Studio installations with Twitch identity and publishes a cha
     revision: '1234567890abcdef12345678',
     catalog: {
       schemaVersion: 1,
-      companions: { schemaVersion: 1, mainframe: true, streaming: true },
+      companions: { schemaVersion: 1, mainframe: true, streaming: false },
       items: [
         { id: 'sound-alert.creator-dance', name: 'Creator Dance', durationMs: 12000, cooldownMs: 60000, accent: '#54F2EB', glyph: 'CD', kind: 'sound-alert', destinations: ['mainframe', 'streaming'], access: { mode: 'specific-viewers', allowedViewerIds: ['778899', '112233'], blockedViewerIds: ['666999'], hideWhenLocked: false } },
         { id: 'sound-alert.private-jump', name: 'Private Jump', durationMs: 8000, cooldownMs: 60000, accent: '#A66BFF', glyph: 'PJ', kind: 'sound-alert', access: { mode: 'specific-viewers', allowedViewerIds: ['778899'], blockedViewerIds: [], hideWhenLocked: true } },
@@ -559,7 +559,7 @@ test('pairs public Studio installations with Twitch identity and publishes a cha
   }));
   const catalogAck = await catalogAcknowledged;
   assert.equal(catalogAck.extensionEdition, 'free');
-  assert.deepEqual(catalogAck.companions, { schemaVersion: 1, mainframe: true, streaming: true });
+  assert.deepEqual(catalogAck.companions, { schemaVersion: 1, mainframe: true, streaming: false });
   assert.equal(catalogAck.itemCount, 4);
 
   const deadline = Date.now() + 2000;
@@ -573,8 +573,11 @@ test('pairs public Studio installations with Twitch identity and publishes a cha
   assert.equal(catalog.items[0].id, 'sound-alert.creator-dance');
   assert.equal(catalog.items.some((item) => item.id === 'tempest.stream-only'), false);
   const streamingCatalog = await fetch(`${runtime.baseUrl}/v1/extension/streaming/catalog`, { headers: { 'X-Extension-JWT': jwt(streamingSecret) } });
-  assert.equal(streamingCatalog.status, 200);
-  assert.equal((await streamingCatalog.json()).items.some((item) => item.id === 'tempest.stream-only'), true);
+  assert.equal(streamingCatalog.status, 409);
+  const overlayCatalog = await fetch(`${runtime.baseUrl}/v1/extension/overlay/catalog`, { headers: { 'X-Extension-JWT': jwt(secret) } });
+  assert.equal(overlayCatalog.status, 200);
+  assert.equal((await overlayCatalog.json()).items.some((item) => item.id === 'tempest.stream-only'), false);
+  assert.equal((await fetch(`${runtime.baseUrl}/v1/extension/overlay/catalog`, { headers: { 'X-Extension-JWT': jwt(streamingSecret) } })).status, 401);
   const streamingRequestId = randomUUID();
   const streamedAction = new Promise((resolve) => {
     studio.on('message', (raw) => {
@@ -584,13 +587,13 @@ test('pairs public Studio installations with Twitch identity and publishes a cha
       resolve(message);
     });
   });
-  const streamedResponse = await fetch(`${runtime.baseUrl}/v1/extension/streaming/interactions/tempest.stream-only/trigger`, {
+  const streamedResponse = await fetch(`${runtime.baseUrl}/v1/extension/overlay/interactions/tempest.place-spark/trigger`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Extension-JWT': jwt(streamingSecret) },
-    body: JSON.stringify({ requestId: streamingRequestId })
+    headers: { 'Content-Type': 'application/json', 'X-Extension-JWT': jwt(secret) },
+    body: JSON.stringify({ requestId: streamingRequestId, placement: { x: 0.3, y: 0.6 } })
   });
   assert.equal(streamedResponse.status, 202);
-  assert.equal((await streamedAction).event.payload.action, 'tempest.stream-only');
+  assert.equal((await streamedAction).event.payload.action, 'tempest.place-spark');
   assert.deepEqual(catalog.items[0].eligibility, { allowed: true });
   assert.equal(catalog.items[0].access, undefined);
   assert.equal(JSON.stringify(catalog).includes('112233'), false, 'viewer catalogs never expose access-list identities');

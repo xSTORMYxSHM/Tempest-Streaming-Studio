@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.1 — Tempest Mainframe
+
+Released 2026-12-13.
+
+- Studio uses one Twitch channel pairing and one action list for Mainframe's Video Overlay and Video Component. Upgrades carry forward actions enabled in either former extension and preserve hidden actions.
+- Packaged Mainframe 0.2.2 for Twitch Hosted Test. Mainframe 0.2.1 panel installations remain compatible.
+- Added optional Stormframe dance and expression cues to Twitch alerts and viewer interactions.
+- Fixed Unified Stage loading older profiles that contain retired module settings.
+
 ## 1.8.0 — Focused Studio and Discord companion
 
 Released 2026-10-24.

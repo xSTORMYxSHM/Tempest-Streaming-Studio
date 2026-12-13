@@ -1,6 +1,6 @@
 # Tempest Streaming Studio
 
-Current stable version: **1.8.0**
+Current stable version: **1.8.1**
 
 The continuing development sequence is documented in [the Interactive Development Roadmap](docs/INTERACTIVE_DEVELOPMENT_ROADMAP.md).
 
@@ -9,7 +9,7 @@ Tempest Streaming Studio is the interaction and orchestration hub for connected 
 ## Workspace
 
 - `apps/studio-desktop` — Electron management interface.
-- `apps/twitch-extension` — Tempest Mainframe's panel-only viewer hub, configuration view, and local HTTPS test server.
+- `apps/twitch-extension` — Tempest Mainframe's in-player overlay, component, configuration view, and local HTTPS test server.
 - `services/tempest-bridge` — local authenticated API, interaction workflows, cooldowns, safety leases, application discovery, commands, and events.
 - `services/twitch-ebs` — public Twitch JWT boundary, request rate/replay protection, and channel-bound Studio relay.
 - `services/warudo-adapter` — local Bridge adapters for Warudo blueprint cues and direct Tempest 2D controls.
@@ -35,21 +35,23 @@ The **Discord Guests** page provides a local Reactive Images-style source at `ht
 
 The **Chatbot** page includes a native Stream Together Collaboration Center. Studio monitors home-channel and Shared Chat messages through EventSub, detects Shared Chat session changes, shows the host and participating channels, and can post through the connected bot account. The live monitor is memory-only and removes the need to keep a separate browser open just to watch Shared Chat; Twitch continues to own the audio/video Backstage call.
 
-Studio numeric polls also appear in Tempest Streaming Extension while voting is active and retain final results until the operator clears them. A viewer who shares Twitch identity can vote once from the Panel or Video Component; the same numeric Twitch account is deduplicated across Extension and chat voting.
+**Tempest Mainframe** is Studio's only Twitch extension. Connect it from **Twitch + Mainframe** and choose the viewer actions shared by its Video Overlay and Video Component. The panel features below apply to existing Mainframe 0.2.1 installations.
 
-Tempest Streaming Extension also publishes Studio's enabled 3D Dice utility as a compact preset picker with an exact custom 1–N maximum from 2 through 100. Viewer rolls honor the same open/assigned-creator access policy as other panel interactions, share bounded cooldowns across every die choice, and start only when the local Dice Browser Source is ready. The physical result remains on stream; no roll is generated in the public service.
+Studio numeric polls also appear in the Tempest Mainframe panel while voting is active and retain final results until the operator clears them. A viewer who shares Twitch identity can vote once from the panel; the same numeric Twitch account is deduplicated across Extension and chat voting.
 
-Enabled Chatbot counters are published to Tempest Streaming Extension as read-only live totals. A command such as `!death` or an operator/interaction adjustment updates the card immediately, while all counter changes continue to pass through Studio rather than a public viewer endpoint.
+The Tempest Mainframe panel also publishes Studio's enabled 3D Dice utility as a compact preset picker with an exact custom 1–N maximum from 2 through 100. Viewer rolls honor the same open/assigned-creator access policy as other panel interactions, share bounded cooldowns across every die choice, and start only when the local Dice Browser Source is ready. The physical result remains on stream; no roll is generated in the public service.
 
-The active Twitch-native or Studio-managed stream goal is also published as a read-only progress card in Tempest Streaming Extension. Studio remains the source of truth, sends updates as they happen, and never publishes its local goal preview.
+Enabled Chatbot counters are published to the Tempest Mainframe panel as read-only live totals. A command such as `!death` or an operator/interaction adjustment updates the card immediately, while all counter changes continue to pass through Studio rather than a public viewer endpoint.
 
-If the Chatbot's optional AzuraCast provider is configured, Tempest Streaming Extension shows its current station and track with a Twitch-mediated **Listen** action. Studio refreshes this passive card only while connected to the Extension relay; the provider API and direct audio stream URL remain local.
+The active Twitch-native or Studio-managed stream goal is also published as a read-only progress card in the Tempest Mainframe panel. Studio remains the source of truth, sends updates as they happen, and never publishes its local goal preview.
 
-Tempest Streaming Extension also shows the next verified Twitch schedule segment when one exists, formatted in each viewer's local time. It reuses Studio's existing schedule cache and disappears cleanly when no upcoming stream is listed.
+If the Chatbot's optional AzuraCast provider is configured, the Tempest Mainframe panel shows its current station and track with a Twitch-mediated **Listen** action. Studio refreshes this passive card only while connected to the Extension relay; the provider API and direct audio stream URL remain local.
 
-Tempest Streaming Extension's Current Stream card reuses the Chatbot's cached Twitch status and channel information to show live/offline state, title, category, uptime, and viewer count without making per-viewer Helix calls or adding an OAuth scope.
+The Tempest Mainframe panel also shows the next verified Twitch schedule segment when one exists, formatted in each viewer's local time. It reuses Studio's existing schedule cache and disappears cleanly when no upcoming stream is listed.
 
-Tempest Streaming Extension also includes a searchable read-only directory of enabled chat commands. Viewers can see each trigger, up to five aliases, its required role, and whether it accepts Stream Together Shared Chat; replies, workflow assignments, and other Chatbot configuration never leave Studio.
+The Tempest Mainframe panel's Current Stream card reuses the Chatbot's cached Twitch status and channel information to show live/offline state, title, category, uptime, and viewer count without making per-viewer Helix calls or adding an OAuth scope.
+
+The Tempest Mainframe panel also includes a searchable read-only directory of enabled chat commands. Viewers can see each trigger, up to five aliases, its required role, and whether it accepts Stream Together Shared Chat; replies, workflow assignments, and other Chatbot configuration never leave Studio.
 
 The **Dual Format** page is the production readiness and control surface for Twitch horizontal plus mobile-first vertical output. Studio reads the live Broadcast canvas, Enhanced Broadcasting, scene-link, audio-route, preview, and streaming state; off-air controls can request a 1080 × 1920 or 720 × 1280 additional canvas without moving encoding or stream credentials out of Broadcast. See [docs/TWITCH_DUAL_FORMAT.md](docs/TWITCH_DUAL_FORMAT.md).
 
@@ -81,7 +83,7 @@ Studio starts an embedded authenticated Bridge on `127.0.0.1:4765`. The Bridge i
 
 Use the test controls inside Twitch Alerts, Interaction Alerts, and Chatbot to exercise the same routes used by live interactions. The Event Log reports delivery and restoration activity. Reversible actions are released automatically when their configured time expires. **Emergency Restore** releases active actions immediately and disarms further viewer interactions until the operator re-arms them.
 
-Studio is the sole owner of interaction-facing Twitch integration for the suite. It validates, deduplicates, logs, publishes, and routes canonical Twitch events at `/v1/integrations/twitch/events`; the desktop exposes authorization, connection state, the Tempest Streaming Extension interaction catalog, and the topic directory. The hosted Extension Backend Service verifies Twitch JWTs, resolves PostgreSQL-backed broadcaster installations, and forwards catalog-approved interactions over a per-installation connection opened outbound by Studio. Broadcast retains OBS/Twitch stream-service authentication and Stream Information because those belong to output operation. Bits do not trigger bundled workflows.
+Studio is the sole owner of interaction-facing Twitch integration for the suite. It validates, deduplicates, logs, publishes, and routes canonical Twitch events at `/v1/integrations/twitch/events`; the desktop exposes authorization, connection state, the Tempest Mainframe action catalog, and the topic directory. The hosted Extension Backend Service verifies Twitch JWTs, resolves PostgreSQL-backed broadcaster installations, and forwards catalog-approved interactions over a per-installation connection opened outbound by Studio. Broadcast retains OBS/Twitch stream-service authentication and Stream Information because those belong to output operation. Bits do not trigger bundled workflows.
 
 The Chatbot stores its secondary account's OAuth tokens separately from the broadcaster, receives `channel.chat.message` through EventSub WebSocket, and manages commands, aliases, permissions, replies, cooldowns, workflow links, simulation, activity, raid welcomes, queued shoutouts, and assigned first-chat shoutouts. Its optional AutoMod layer can delete unapproved links, blocked terms, caps, and repeated-character spam or apply a bounded timeout through a moderator bot. Device authorization runs in an isolated temporary Twitch session and its cookies are erased when authorization completes or the window closes.
 

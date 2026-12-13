@@ -44,9 +44,6 @@ contextBridge.exposeInMainWorld('tempestStudio', {
   importDiscordProfile: () => ipcRenderer.invoke('studio:import-discord-profile'),
   getLocalExtensionStatus: () => ipcRenderer.invoke('studio:get-local-extension-status'),
   getHostedExtensionStatus: () => ipcRenderer.invoke('studio:get-hosted-extension-status'),
-  setTwitchExtensionCompanions: (companions: { schemaVersion: 1; mainframe: boolean; streaming: boolean }) => ipcRenderer.invoke('studio:set-twitch-extension-companions', companions),
-  // Compatibility bridge for renderer bundles produced before the companion split.
-  setTwitchExtensionEdition: (edition: 'free' | 'bits') => ipcRenderer.invoke('studio:set-twitch-extension-edition', edition),
   pairHostedExtension: (settings: { ebsBaseUrl: string }) => ipcRenderer.invoke('studio:pair-hosted-extension', settings),
   revokeHostedExtension: () => ipcRenderer.invoke('studio:revoke-hosted-extension'),
   getTwitchPanelDesign: () => ipcRenderer.invoke('studio:get-twitch-panel-design'),

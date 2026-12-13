@@ -11,13 +11,8 @@ const archivePath = archiveArgument >= 0 ? path.resolve(process.argv[archiveArgu
 const extensionDefinitions = [
   {
     id: 'mainframe', directory: path.join(workspace, 'apps', 'twitch-extension'),
-    required: ['alerts.json', 'assets/storm-horizon-sh.png', 'assets/tempest-mark.svg', 'config.html', 'config.js', 'interactions.json', 'panel.html', 'runtime-config.json', 'styles.css', 'video_component.html', 'viewer.js'],
-    forbidden: ['mobile.html', 'video_fullscreen.html', 'video_overlay.html', 'mock-catalog.json']
-  },
-  {
-    id: 'streaming', directory: path.join(workspace, 'apps', 'twitch-bits-extension'),
-    required: ['config.html', 'config.js', 'mobile.html', 'panel.html', 'runtime-config.json', 'styles.css', 'video_component.html', 'video_overlay.html', 'viewer.js'],
-    forbidden: ['mock-catalog.json']
+    required: ['config.html', 'config.js', 'runtime-config.json', 'styles.css', 'video_component.html', 'video_overlay.html', 'viewer.js'],
+    forbidden: ['panel.html', 'mobile.html', 'mock-catalog.json']
   }
 ];
 
@@ -89,7 +84,7 @@ if (JSON.stringify(ebsPackage.files) !== JSON.stringify(['dist'])) {
 }
 const result = {
   schemaVersion: 1,
-  product: 'Tempest companion Extensions',
+  product: 'Tempest Mainframe',
   extensionVersion: extensions[0].version,
   extensions,
   studioSourceVersion: studioPackage.version,

@@ -692,6 +692,10 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
         eventType: 'twitch-alert',
         tempest2dEnabled: Boolean(alert.tempest2dEnabled),
         tempest2dAction: alert.tempest2dAction,
+        stormframeDanceEnabled: Boolean(alert.stormframeDance),
+        stormframeExpressionEnabled: Boolean(alert.stormframeExpression),
+        stormframeDance: alert.stormframeDance,
+        stormframeExpression: alert.stormframeExpression,
         stormframeAudioLinkEnabled: Boolean(alert.stormframeAudioLinkEnabled && alert.audioUri),
         stormframeAudioUri: alert.audioUri,
         stormframeAudioVolume: alert.volume,
@@ -1947,11 +1951,11 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
           extensionDiceGlobalUse = now;
           extensionDiceViewerUses.set(viewerId, now);
           void diceOverlay.roll({ expression: extensionDiceExpression, rollerName: 'Twitch Viewer', reason: 'Viewer roll' }).then((roll) => {
-            workflowEngine?.recordExternalEvent('studio.dice.extension-rolled', 'success', `A Twitch viewer rolled ${roll.expression} from Tempest Streaming Extension.`, { eventId: event.id, rollId: roll.id, expression: roll.expression, total: roll.total, viewerId });
+            workflowEngine?.recordExternalEvent('studio.dice.extension-rolled', 'success', `A Twitch viewer rolled ${roll.expression} from the Twitch extension.`, { eventId: event.id, rollId: roll.id, expression: roll.expression, total: roll.total, viewerId });
           }).catch((error) => {
-            workflowEngine?.recordExternalEvent('studio.dice.extension-failed', 'error', `A Tempest Streaming Extension dice roll failed: ${(error as Error).message}`, { eventId: event.id, expression: extensionDiceExpression, viewerId });
+            workflowEngine?.recordExternalEvent('studio.dice.extension-failed', 'error', `A Twitch extension dice roll failed: ${(error as Error).message}`, { eventId: event.id, expression: extensionDiceExpression, viewerId });
           });
-          workflowEngine.recordExternalEvent('studio.dice.extension-started', 'success', `A Twitch viewer started ${extensionDiceExpression} from Tempest Streaming Extension.`, { eventId: event.id, expression: extensionDiceExpression, viewerId });
+          workflowEngine.recordExternalEvent('studio.dice.extension-started', 'success', `A Twitch viewer started ${extensionDiceExpression} from the Twitch extension.`, { eventId: event.id, expression: extensionDiceExpression, viewerId });
           return sendJson(response, 202, { accepted: true, expression: extensionDiceExpression, cooldownMs: extensionDiceViewerCooldownMs, eventId: event.id });
         }
         workflowEngine.recordExternalEvent(event.topic, 'info', `${event.topic} received from Twitch.`, { event });
@@ -2175,12 +2179,12 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
       description: 'Roll one physical d20 on the Unified Stage.',
       defaultDestinations: [...diceExtensionCatalogItem.destinations]
     },
-    ...soundAlerts.list().map((alert) => ({
+    ...soundAlerts.list().map((alert): TwitchExtensionFeatureDefinition => ({
       id: alert.id,
       name: alert.name,
       group: 'Viewer Alerts',
       description: alert.description || 'Viewer-triggered alert managed by Studio.',
-      defaultDestinations: ['mainframe', 'streaming'] as Array<'mainframe' | 'streaming'>
+      defaultDestinations: ['mainframe']
     }))
   ];
 
@@ -2218,7 +2222,7 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
           accent: alert.accent || '#54F2EB',
           glyph: alert.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'FX',
           kind: extensionCatalogKind(relayOptions.extensionEdition),
-          destinations: extensionFeatures.destinations(alert.id, ['mainframe', 'streaming'])
+          destinations: extensionFeatures.destinations(alert.id, ['mainframe'])
         }));
         const diceStatus = diceOverlay.status('') as { settings?: { enabled?: boolean; durationMs?: number } };
         const interactionAccess = chatbot.status().interactionAccess;

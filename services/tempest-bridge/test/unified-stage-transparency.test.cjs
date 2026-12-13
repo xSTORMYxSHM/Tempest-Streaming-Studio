@@ -1,9 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtemp } = require('node:fs/promises');
+const { mkdtemp, readFile, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { startTempestBridge } = require('../dist');
+
+test('drops retired Unified Stage module keys without blocking Studio startup', async (context) => {
+  const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-unified-stage-retired-module-'));
+  const documentPath = path.join(dataDirectory, 'unified-stage.json');
+  await writeFile(documentPath, JSON.stringify({
+    schemaVersion: 1,
+    enabled: true,
+    updatedAt: new Date().toISOString(),
+    modules: { chatOverlay: false, hauntedMainframe: true }
+  }));
+  const runtime = await startTempestBridge({ port: 0, dataDirectory, logger: { info() {}, warn() {}, error() {} } });
+  context.after(() => runtime.close());
+  const status = await fetch(`${runtime.baseUrl}/v1/unified-stage`, { headers: { 'X-Tempest-Token': runtime.token } }).then((response) => response.json());
+  assert.equal(status.settings.modules.chatOverlay, false);
+  assert.equal(status.settings.modules.hauntedMainframe, undefined);
+  const persisted = JSON.parse(await readFile(documentPath, 'utf8'));
+  assert.equal(persisted.modules.hauntedMainframe, undefined);
+});
 
 test('keeps Unified Stage documents transparent when Chromium composites them as iframes', async (context) => {
   const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-unified-stage-transparency-'));

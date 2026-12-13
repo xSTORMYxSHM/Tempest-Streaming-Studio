@@ -6,7 +6,7 @@ import {
   TempestSoundAlertTriggerRequest,
   TempestTwitchAlertDesign
 } from '@tempest/contracts';
-import { defaultTwitchAlertDesign, validateTwitchAlertDesign } from './twitch-visual-alerts';
+import { defaultTwitchAlertDesign, validateStormframeName, validateTwitchAlertDesign } from './twitch-visual-alerts';
 
 interface SoundAlertDocument {
   schemaVersion: 1;
@@ -225,7 +225,7 @@ export class TempestSoundAlertCatalog {
     if (index < 0) throw new Error(`Sound Alert ${id} was not found.`);
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Sound Alert changes must be an object.');
     const source = patch as Record<string, unknown>;
-    const allowed = new Set(['enabled', 'warudoEnabled', 'vtubeStudioEnabled', 'vtubeStudioHotkey', 'tempest2dEnabled', 'tempest2dAction', 'stormframeAudioLinkEnabled', 'durationMs', 'viewerCooldownMs', 'globalCooldownMs', 'interactionCategory', 'placementMode', 'accessMode', 'viewerGroupId', 'allowedViewerIds', 'blockedViewerIds', 'hideWhenLocked', 'counterCommandId', 'counterDelta', 'volume', 'audioUri', 'visualUri', 'visualDurationMs', 'broadcastAudioSource', 'broadcastVisualSource', 'broadcastEffect', 'broadcastCircuit', 'broadcastEffectStrength', 'accent', 'design']);
+    const allowed = new Set(['enabled', 'warudoEnabled', 'vtubeStudioEnabled', 'vtubeStudioHotkey', 'tempest2dEnabled', 'tempest2dAction', 'stormframeDance', 'stormframeExpression', 'stormframeAudioLinkEnabled', 'durationMs', 'viewerCooldownMs', 'globalCooldownMs', 'interactionCategory', 'placementMode', 'accessMode', 'viewerGroupId', 'allowedViewerIds', 'blockedViewerIds', 'hideWhenLocked', 'counterCommandId', 'counterDelta', 'volume', 'audioUri', 'visualUri', 'visualDurationMs', 'broadcastAudioSource', 'broadcastVisualSource', 'broadcastEffect', 'broadcastCircuit', 'broadcastEffectStrength', 'accent', 'design']);
     for (const key of Object.keys(source)) if (!allowed.has(key)) throw new Error(`${key} cannot be changed through the Sound Alert catalog.`);
     const current = this.alerts[index];
     const updated = this.validate({
@@ -236,6 +236,8 @@ export class TempestSoundAlertCatalog {
       ...(Object.hasOwn(source, 'vtubeStudioHotkey') ? { vtubeStudioHotkey: validateVTubeStudioHotkey(source.vtubeStudioHotkey) } : {}),
       ...(source.tempest2dEnabled === undefined ? {} : { tempest2dEnabled: source.tempest2dEnabled }),
       ...(source.tempest2dAction === undefined ? {} : { tempest2dAction: source.tempest2dAction }),
+      ...(source.stormframeDance === undefined ? {} : { stormframeDance: validateStormframeName(source.stormframeDance) }),
+      ...(source.stormframeExpression === undefined ? {} : { stormframeExpression: validateStormframeName(source.stormframeExpression) }),
       ...(source.stormframeAudioLinkEnabled === undefined ? {} : { stormframeAudioLinkEnabled: source.stormframeAudioLinkEnabled }),
       ...(source.durationMs === undefined ? {} : { durationMs: source.durationMs }),
       ...(source.viewerCooldownMs === undefined ? {} : { viewerCooldownMs: source.viewerCooldownMs }),
@@ -287,6 +289,8 @@ export class TempestSoundAlertCatalog {
       vtubeStudioHotkey: source.vtubeStudioHotkey,
       tempest2dEnabled: source.tempest2dEnabled === undefined ? false : source.tempest2dEnabled,
       tempest2dAction: typeof source.tempest2dAction === 'string' ? source.tempest2dAction : '',
+      stormframeDance: validateStormframeName(source.stormframeDance),
+      stormframeExpression: validateStormframeName(source.stormframeExpression),
       stormframeAudioLinkEnabled: source.stormframeAudioLinkEnabled === undefined ? false : source.stormframeAudioLinkEnabled,
       cue,
       durationMs,
@@ -359,6 +363,10 @@ export class TempestSoundAlertCatalog {
         vtubeStudioHotkey: alert.vtubeStudioHotkey,
         tempest2dEnabled: Boolean(alert.tempest2dEnabled),
         tempest2dAction: alert.tempest2dAction,
+        stormframeDanceEnabled: Boolean(alert.stormframeDance),
+        stormframeExpressionEnabled: Boolean(alert.stormframeExpression),
+        stormframeDance: alert.stormframeDance,
+        stormframeExpression: alert.stormframeExpression,
         stormframeAudioLinkEnabled: Boolean(alert.stormframeAudioLinkEnabled && alert.audioUri),
         stormframeAudioUri: alert.audioUri,
         stormframeAudioVolume: alert.volume,
@@ -431,6 +439,8 @@ export class TempestSoundAlertCatalog {
       vtubeStudioHotkey,
       tempest2dEnabled,
       tempest2dAction,
+      stormframeDance: validateStormframeName(input.stormframeDance),
+      stormframeExpression: validateStormframeName(input.stormframeExpression),
       stormframeAudioLinkEnabled,
       durationMs: boundedInteger(input.durationMs, 'durationMs', 1000, 60000),
       viewerCooldownMs: boundedInteger(input.viewerCooldownMs, 'viewerCooldownMs', 0, 24 * 60 * 60 * 1000),

@@ -1,8 +1,8 @@
 {
   "name": "@tempest/twitch-extension",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
-  "description": "Panel-only Tempest Mainframe viewer hub for Tempest Streaming Studio interactions.",
+  "description": "Tempest Mainframe overlay and component controls for Tempest Streaming Studio interactions.",
   "scripts": {
     "build": "node tools/build.mjs",
     "package:hosted": "pnpm build && powershell -NoProfile -ExecutionPolicy Bypass -File tools/package-hosted.ps1",

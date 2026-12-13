@@ -11,17 +11,9 @@ const packages = [
     id: 'mainframe',
     directory: 'apps/twitch-extension',
     archivePrefix: 'tempest-mainframe',
-    expectedVersion: '0.2.1',
-    required: ['alerts.json', 'config.html', 'config.js', 'interactions.json', 'panel.html', 'runtime-config.json', 'styles.css', 'video_component.html', 'viewer.js'],
-    forbidden: ['mobile.html', 'video_overlay.html', 'mock-catalog.json']
-  },
-  {
-    id: 'streaming',
-    directory: 'apps/twitch-bits-extension',
-    archivePrefix: 'tempest-streaming',
-    expectedVersion: '0.1.1',
-    required: ['config.html', 'config.js', 'mobile.html', 'panel.html', 'runtime-config.json', 'styles.css', 'video_component.html', 'video_overlay.html', 'viewer.js'],
-    forbidden: ['mock-catalog.json']
+    expectedVersion: '0.2.2',
+    required: ['config.html', 'config.js', 'runtime-config.json', 'styles.css', 'video_component.html', 'video_overlay.html', 'viewer.js'],
+    forbidden: ['panel.html', 'mobile.html', 'mock-catalog.json']
   }
 ];
 

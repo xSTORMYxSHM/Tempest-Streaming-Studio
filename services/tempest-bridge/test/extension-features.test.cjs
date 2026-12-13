@@ -10,7 +10,7 @@ const definitions = [
   { id: 'tempest.effect.spark', name: 'Spark Effect', group: 'Stream Effects', description: 'Show a stream effect.', defaultDestinations: [] }
 ];
 
-test('persists independent panel and overlay feature placement with safe defaults', async () => {
+test('merges legacy video and panel placements into Mainframe and preserves disabled features', async () => {
   const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-extension-features-'));
   let placements = new TempestExtensionFeaturePlacements(dataDirectory);
   await placements.initialize();
@@ -25,15 +25,15 @@ test('persists independent panel and overlay feature placement with safe default
   assert.deepEqual(panelOnly.destinations, ['mainframe']);
   assert.equal(panelOnly.customized, true);
   const overlayOnly = await placements.update('tempest.effect.spark', { destinations: ['streaming'] }, definitions);
-  assert.deepEqual(overlayOnly.destinations, ['streaming']);
+  assert.deepEqual(overlayOnly.destinations, ['mainframe']);
 
   placements = new TempestExtensionFeaturePlacements(dataDirectory);
   await placements.initialize();
   assert.deepEqual(placements.destinations('tempest.dice.roll', []), ['mainframe']);
-  assert.deepEqual(placements.destinations('tempest.effect.spark', []), ['streaming']);
+  assert.deepEqual(placements.destinations('tempest.effect.spark', []), ['mainframe']);
 
   const saved = JSON.parse(await readFile(path.join(dataDirectory, 'extension-feature-placements.json'), 'utf8'));
-  assert.deepEqual(saved.placements, { 'tempest.dice.roll': ['mainframe'], 'tempest.effect.spark': ['streaming'] });
+  assert.deepEqual(saved.placements, { 'tempest.dice.roll': ['mainframe'], 'tempest.effect.spark': ['mainframe'] });
 
   const restored = await placements.reset(definitions);
   assert.deepEqual(restored.map((feature) => feature.destinations), [[], []]);

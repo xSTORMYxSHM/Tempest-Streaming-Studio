@@ -105,9 +105,11 @@ export class TempestUnifiedStage {
   async initialize(): Promise<void> {
     try {
       const saved = JSON.parse(await readFile(this.documentPath, 'utf8')) as Record<string, unknown>;
-      const modules = typeof saved.updatedAt === 'string'
-        ? { ...defaultSettings.modules, ...(saved.modules as object || {}) }
-        : defaultSettings.modules;
+      const modules = { ...defaultSettings.modules };
+      if (typeof saved.updatedAt === 'string' && saved.modules && typeof saved.modules === 'object' && !Array.isArray(saved.modules)) {
+        const persistedModules = saved.modules as Record<string, unknown>;
+        for (const id of moduleIds) if (typeof persistedModules[id] === 'boolean') modules[id] = persistedModules[id] as boolean;
+      }
       this.settings = validate({ ...defaultSettings, ...saved, modules });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

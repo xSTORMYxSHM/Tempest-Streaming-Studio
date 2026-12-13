@@ -1,6 +1,6 @@
 {
   "name": "tempest-mainframe-studio",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "Viewer-event orchestration, streaming connections, safety, software, and asset control for Tempest Streaming Studio.",
   "packageManager": "pnpm@11.19.0",
@@ -15,7 +15,7 @@
     "extension:streaming:build": "pnpm --filter @tempest/twitch-streaming-extension build",
     "extension:streaming:package": "pnpm --filter @tempest/twitch-streaming-extension package:hosted",
     "extension:streaming:start": "pnpm --filter @tempest/twitch-streaming-extension start",
-    "extensions:package": "pnpm extension:package && pnpm extension:streaming:package && node tools/verify-extension-packages.mjs",
+    "extensions:package": "pnpm extension:package && node tools/verify-extension-packages.mjs",
     "extension:bits:build": "pnpm --filter @tempest/twitch-streaming-extension build",
     "extension:bits:start": "pnpm --filter @tempest/twitch-streaming-extension start",
     "hosted:prepare": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/prepare-hosted-release.ps1",
