@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' file: data: http://127.0.0.1:* https://*.giphy.com https://cdn.discordapp.com https://media.discordapp.net; media-src 'self' file:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' file: data: http://127.0.0.1:* https://*.giphy.com https://cdn.discordapp.com https://media.discordapp.net https://static-cdn.jtvnw.net; media-src 'self' file:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'" />
     <title>Tempest Streaming Studio</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
@@ -19,6 +19,9 @@
           <span class="nav-group">ON AIR</span>
           <button class="nav-button" data-nav-group="live" data-section="chatbot" data-view="chat"><span class="nav-glyph live" aria-hidden="true">●</span><span>Live Chat</span></button>
           <button class="nav-button" data-nav-group="live" data-section="chatbot" data-view="polls"><span class="nav-glyph" aria-hidden="true">≡</span><span>Polls</span></button>
+          <button class="nav-button" data-nav-group="live" data-section="chatbot" data-view="rewards"><span class="nav-glyph" aria-hidden="true">◇</span><span>Channel Points</span></button>
+          <button class="nav-button" data-nav-group="live" data-section="chatbot" data-view="commands"><span class="nav-glyph text" aria-hidden="true">!</span><span>Commands</span></button>
+          <button class="nav-button" data-nav-group="live" data-section="chatbot" data-view="moderation"><span class="nav-glyph text" aria-hidden="true">M</span><span>Moderation</span></button>
           <button class="nav-button" data-nav-group="live" data-section="streamtogether"><span class="nav-glyph" aria-hidden="true">◉</span><span>Stream Together</span></button>
           <button class="nav-button" data-nav-group="live" data-section="dice"><span class="nav-glyph text" aria-hidden="true">D20</span><span>3D Dice</span></button>
           <button class="nav-button" data-nav-group="live" data-section="simulcast"><span class="nav-glyph" aria-hidden="true">◉</span><span>Go Live</span></button>
@@ -542,7 +545,7 @@
             <div class="sound-alert-note"><strong>Multiple users:</strong> Install the bot once per Discord server. Each person pairs their own Studio alias, and commands use that alias when several Studios are connected. The bot coordinates one active voice-channel session per server.</div>
             <div class="chat-overlay-settings"><label>Studio alias<input id="hostedDiscordAlias" maxlength="60" value="Tempest Studio" /><small>Identifies this user’s Studio when several people pair with the same Discord server.</small></label></div>
             <div id="hostedDiscordPairing" class="sound-alert-note"><strong>Setup:</strong> Install the bot, then enter the short pairing code with <code>/tempest setup</code>.</div>
-            <div class="chat-overlay-actions"><button id="installHostedDiscord" class="secondary-button">Install Bot</button><button id="beginHostedDiscordPairing" class="primary-button">Create Pairing Code</button><button id="checkHostedDiscordPairing" class="secondary-button">Check Pairing</button><button id="saveHostedDiscordAlias" class="secondary-button">Save Alias</button><button id="forgetHostedDiscord" class="secondary-button danger-outline">Disconnect Hosted Bot</button></div>
+            <div class="chat-overlay-actions"><button id="installHostedDiscord" class="secondary-button">Install Bot</button><button id="beginHostedDiscordPairing" class="primary-button">Create Pairing Code</button><button id="checkHostedDiscordPairing" class="secondary-button">Check Pairing</button><button id="saveHostedDiscordAlias" class="secondary-button">Save Alias</button><button id="forgetHostedDiscord" class="secondary-button danger-outline">Forget Hosted Pairing</button></div>
           </article>
           <article class="panel discord-voice-connect-panel">
             <div class="panel-header"><div><span>Discord Local — Limited Access</span><h3>Follow your current Discord Desktop channel</h3></div><span class="state-chip installed">APP TESTERS</span></div>
@@ -736,9 +739,11 @@
           <div class="page-toolbar"><div><p id="chatbotPageEyebrow" class="eyebrow">CHATBOT + LIVE AUDIENCE</p><h2 id="chatbotPageTitle">Chatbot</h2><p id="chatbotPageDescription">Run live chat, commands, moderation, and audience automation from one primary workspace.</p></div><span id="chatbotOverallBadge" class="status-badge offline">NOT CONNECTED</span></div>
           <div class="chatbot-feature-tabs" role="tablist" aria-label="Chatbot tools">
             <button class="active" type="button" role="tab" aria-selected="true" data-chatbot-tab="chat">Live Chat</button>
+            <button type="button" role="tab" aria-selected="false" data-chatbot-tab="polls">Polls</button>
+            <button type="button" role="tab" aria-selected="false" data-chatbot-tab="rewards">Channel Points</button>
             <button type="button" role="tab" aria-selected="false" data-chatbot-tab="commands">Commands</button>
-            <button type="button" role="tab" aria-selected="false" data-chatbot-tab="automation">Automation</button>
             <button type="button" role="tab" aria-selected="false" data-chatbot-tab="moderation">Moderation</button>
+            <button type="button" role="tab" aria-selected="false" data-chatbot-tab="automation">Automation</button>
             <button type="button" role="tab" aria-selected="false" data-chatbot-tab="setup">Setup</button>
           </div>
           <div class="metric-grid five-up chatbot-metrics" data-chatbot-panel="chat">
@@ -769,6 +774,26 @@
             </div>
           </article>
 
+          <article class="panel" data-chatbot-panel="rewards" hidden>
+            <div class="panel-header"><div><span>CHANNEL POINTS</span><h3>Reward actions</h3></div><button id="reloadRewards" type="button" class="secondary-button">Refresh rewards</button></div>
+            <p id="rewardStatus" role="status">Load the rewards from your Twitch channel.</p>
+            <div class="form-row"><label>Twitch reward<select id="rewardPicker"></select></label><label>Studio action<select id="rewardAction"></select></label></div>
+            <div class="chat-overlay-actions"><img id="rewardIcon" width="28" height="28" alt="" hidden /><button id="saveRewardAction" class="primary-button">Save mapping</button><button id="testRewardAction" class="secondary-button">Test effect on stream</button><button id="pauseReward" class="secondary-button" hidden>Pause reward</button></div>
+            <button id="grantRewardAccess" class="secondary-button">Authorize reward management</button>
+          </article>
+          <article class="panel" data-chatbot-panel="rewards" hidden>
+            <div class="panel-header"><div><span>ON AIR</span><h3>Recent redemption activity</h3></div></div>
+            <div id="rewardActivity">Waiting for redemptions.</div>
+          </article>
+          <article class="panel" data-chatbot-panel="rewards" hidden>
+            <div class="panel-header"><div><span>TWITCH QUEUE</span><h3>Pending redemptions</h3></div><button id="loadPendingRewards" class="secondary-button">Load pending</button></div>
+            <div id="rewardPending">Select a Studio-managed reward.</div><button id="morePendingRewards" class="secondary-button" hidden>Load more</button>
+          </article>
+          <form id="createRewardForm" class="panel" data-chatbot-panel="rewards" hidden>
+            <div class="panel-header"><div><span>STUDIO-MANAGED REWARD</span><h3>Create a Twitch reward</h3></div></div>
+            <div class="form-row"><label>Reward title<input name="title" required maxlength="45" /></label><label>Channel Points<input name="cost" type="number" required min="1" max="1000000000" value="100" /></label><label>Cooldown in seconds<input name="cooldown" type="number" min="0" max="604800" value="0" /></label></div>
+            <button id="createReward" class="primary-button" type="submit">Create on Twitch</button>
+          </form>
           <form id="chatbotPollForm" class="panel chatbot-provider-panel chatbot-poll-panel" data-chatbot-panel="polls" hidden>
             <div class="panel-header"><div><span>CHAT POLL</span><h3>One numbered vote per chatter</h3><p>Start a Studio poll, then each Twitch account can vote once by sending only the option number in chat.</p></div><span id="chatbotPollBadge" class="status-badge offline">IDLE</span></div>
             <div class="chatbot-poll-grid">

@@ -163,31 +163,16 @@ export class TempestDiscordRpcClient {
       const readyUser = (ready as { user?: Record<string, unknown> })?.user || {};
       this.currentUserId = string(readyUser.id);
       this.currentUserName = string(readyUser.global_name) || string(readyUser.username);
-      let tokens = await this.options.tokenStore.load();
-      if (!tokens && !authorize) {
-        this.phase = 'authorization-required';
-        return this.status();
-      }
-      if (!tokens) tokens = await this.authorize();
-      if (tokens.refreshToken && tokens.expiresAt && new Date(tokens.expiresAt).getTime() <= Date.now() + 5 * 60_000) tokens = await this.refresh(tokens);
-      try { await this.command('AUTHENTICATE', { access_token: tokens.accessToken }); }
-      catch (error) {
-        if (tokens.refreshToken) {
-          try {
-            tokens = await this.refresh(tokens);
-            await this.command('AUTHENTICATE', { access_token: tokens.accessToken });
-          } catch {
-            await this.options.tokenStore.clear();
-            if (!authorize) { this.phase = 'authorization-required'; return this.status(); }
-            tokens = await this.authorize();
-            await this.command('AUTHENTICATE', { access_token: tokens.accessToken });
-          }
-        } else {
-          await this.options.tokenStore.clear();
-          if (!authorize) { this.phase = 'authorization-required'; return this.status(); }
-          tokens = await this.authorize();
-          await this.command('AUTHENTICATE', { access_token: tokens.accessToken });
+      const saved = await this.options.tokenStore.load();
+      const authenticated = saved && await this.authenticateSaved(saved, authorize);
+      if (!authenticated) {
+        if (!authorize) {
+          this.destroySocket();
+          this.phase = 'authorization-required';
+          return this.status();
         }
+        const fresh = await this.authorize();
+        await this.command('AUTHENTICATE', { access_token: fresh.accessToken });
       }
       await this.subscribe('VOICE_CHANNEL_SELECT', {});
       this.phase = 'connected';
@@ -204,25 +189,49 @@ export class TempestDiscordRpcClient {
   }
 
   async disconnect(): Promise<DiscordRpcStatus> {
+    const wasActive = Boolean(this.socket) || this.phase === 'connected';
     this.destroySocket();
     this.phase = this.clientId && this.tokenExchangeUrl ? 'disconnected' : 'unconfigured';
+    this.lastError = '';
+    this.currentUserId = '';
+    this.currentUserName = '';
     this.channelId = '';
     this.channelName = '';
     this.guildName = '';
     this.participantCount = 0;
     this.speakingUsers.clear();
-    await this.options.publishState({ connected: false, participants: [] });
+    if (wasActive) await this.options.publishState({ connected: false, participants: [] });
     return this.status();
   }
 
   async forget(): Promise<DiscordRpcStatus> {
-    await this.disconnect();
     await this.options.tokenStore.clear();
+    await this.disconnect().catch(() => {});
     this.phase = this.clientId && this.tokenExchangeUrl ? 'authorization-required' : 'unconfigured';
     return this.status();
   }
 
   async close(): Promise<void> { await this.disconnect().catch(() => {}); }
+
+  private async authenticateSaved(saved: DiscordRpcTokenSet, interactive: boolean): Promise<boolean> {
+    const refreshDue = saved.refreshToken && saved.expiresAt && Date.parse(saved.expiresAt) <= Date.now() + 5 * 60_000;
+    if (!refreshDue) {
+      try {
+        await this.command('AUTHENTICATE', { access_token: saved.accessToken });
+        return true;
+      } catch {
+        if (!saved.refreshToken) return false;
+      }
+    }
+    try {
+      const refreshed = await this.refresh(saved);
+      await this.command('AUTHENTICATE', { access_token: refreshed.accessToken });
+      return true;
+    } catch (error) {
+      if (interactive || /invalid.grant|expired|revoked|invalid.*token/i.test(String(error))) return false;
+      throw error;
+    }
+  }
 
   private async authorize(): Promise<DiscordRpcTokenSet> {
     const response = await this.command('AUTHORIZE', { client_id: this.clientId, scopes: [...DISCORD_RPC_AUTHORIZATION_SCOPES] }) as { code?: unknown };

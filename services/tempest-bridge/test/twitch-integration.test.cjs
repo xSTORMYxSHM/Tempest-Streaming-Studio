@@ -214,3 +214,58 @@ test('reactively rotates Twitch refresh tokens after validation returns 401', as
   assert.equal(credentials.current().accessToken, 'access-2');
   assert.equal(credentials.current().refreshToken, 'refresh-2');
 });
+
+test('loads and maps existing rewards with read-only authorization and preserves the custom client', async () => {
+  const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-rewards-read-'));
+  const clientId = 'custom123';
+  await writeFile(path.join(dataDirectory, 'twitch-integration.json'), JSON.stringify({ clientId, rewardMappings: { other: 'tempest.existing' } }));
+  const scopes = ['channel:read:redemptions'];
+  const credentials = memoryCredentialStore({ accessToken: 'test-access', refreshToken: 'test-refresh', scopes });
+  const gateway = new TwitchIntegrationGateway({ dataDirectory, credentialStore: credentials, fetchImplementation: async (url, init) => {
+    if (String(url).endsWith('/validate')) return jsonResponse({ client_id: clientId, user_id: 'channel', login: 'test', scopes });
+    assert.equal(init.method, 'GET');
+    return jsonResponse({ data: [{ id: 'reward', title: 'Dice', cost: 25, is_enabled: true }] });
+  } });
+  await gateway.initialize();
+  const catalog = await gateway.listRewards();
+  assert.equal(catalog.canManage, false);
+  assert.equal(catalog.rewards[0].manageable, false);
+  await assert.rejects(gateway.pauseReward('reward', true), /Authorize/);
+  await gateway.saveRewardMapping('reward', 'tempest.dice.roll');
+  assert.equal(gateway.status().clientId, clientId);
+  assert.deepEqual(gateway.status().rewardMappings, { other: 'tempest.existing', reward: 'tempest.dice.roll' });
+  const makeEvent = id => normalizeTwitchEventSubNotification('channel.channel_points_custom_reward_redemption.add',
+    { broadcaster_user_id: 'channel', id: 'same-redemption', user_name: 'Viewer', user_id: 'viewer', reward: { id: 'reward', title: 'Dice', cost: 25 } }, id, new Date().toISOString());
+  assert.equal(gateway.ingest(makeEvent('first')).event.payload.action, 'tempest.dice.roll');
+  assert.equal(gateway.ingest(makeEvent('retry')).duplicate, true);
+  await gateway.saveRewardMapping('reward', '');
+  assert.deepEqual(gateway.status().rewardMappings, { other: 'tempest.existing' });
+});
+
+test('managed rewards use broadcaster authorization, pending pagination, and explicit refund or fulfillment', async () => {
+  const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-rewards-manage-'));
+  const scopes = ['channel:read:redemptions', 'channel:manage:redemptions'];
+  const calls = [];
+  const gateway = new TwitchIntegrationGateway({ dataDirectory, credentialStore: memoryCredentialStore({ accessToken: 'test', scopes }),
+    fetchImplementation: async (url, init) => {
+      const endpoint = new URL(url);
+      if (endpoint.pathname.endsWith('/validate')) return jsonResponse({ client_id: OFFICIAL_TWITCH_CLIENT_ID, user_id: 'channel', login: 'test', scopes });
+      assert.equal(endpoint.searchParams.get('broadcaster_id'), 'channel');
+      assert.equal(init.headers.Authorization, 'Bearer test');
+      calls.push({ endpoint, method: init.method, body: init.body && JSON.parse(init.body) });
+      return jsonResponse({ data: [{ id: 'owned', title: 'Roll', cost: 50, user_name: 'Viewer' }], pagination: { cursor: 'next' } });
+    } });
+  await gateway.initialize();
+  assert.equal((await gateway.listRewards()).rewards[0].manageable, true);
+  assert.equal((await gateway.createReward({ title: 'Roll', cost: 50, cooldown: 15 })).id, 'owned');
+  assert.equal(calls.at(-1).body.should_redemptions_skip_request_queue, false);
+  await gateway.pauseReward('owned', true);
+  assert.deepEqual(calls.at(-1).body, { is_paused: true });
+  assert.equal((await gateway.pendingRedemptions('owned', 'previous')).cursor, 'next');
+  assert.equal(calls.at(-1).endpoint.searchParams.get('after'), 'previous');
+  for (const status of ['CANCELED', 'FULFILLED']) {
+    await gateway.resolveRedemption('owned', 'redeem', status);
+    assert.equal(calls.at(-1).endpoint.searchParams.get('reward_id'), 'owned');
+    assert.deepEqual(calls.at(-1).body, { status });
+  }
+});

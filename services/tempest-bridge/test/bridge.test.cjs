@@ -1425,3 +1425,35 @@ test('runs simulated workflows, expires leases, and exposes the safety control',
   const armed = await fetch(`${runtime.baseUrl}/v1/safety/arm`, { method: 'POST', headers }).then((response) => response.json());
   assert.equal(armed.armed, true);
 });
+
+test('live EventSub redemptions execute mapped actions once and report outcomes alongside free previews', async (context) => {
+  const { TwitchIntegrationGateway, normalizeTwitchEventSubNotification } = require('../dist/twitch-integration');
+  const original = TwitchIntegrationGateway.prototype.initialize;
+  let deliver;
+  context.mock.method(TwitchIntegrationGateway.prototype, 'initialize', async function () {
+    await original.call(this);
+    deliver = this.options.onEvent;
+  });
+  context.mock.method(TwitchIntegrationGateway.prototype, 'connectionAuthorization', () => ({ channelId: '123', channelLogin: 'streamer', clientId: 'testclient' }));
+  const dataDirectory = await mkdtemp(path.join(os.tmpdir(), 'tempest-live-rewards-'));
+  const runtime = await startTempestBridge({ port: 0, dataDirectory, logger: { info() {}, warn() {}, error() {} } });
+  context.after(() => runtime.close());
+  const headers = { 'Content-Type': 'application/json', 'X-Tempest-Token': runtime.token };
+  const base = runtime.baseUrl + '/v1/integrations/twitch/rewards';
+  const post = (route, body) => fetch(base + route, { method: 'POST', headers, body: JSON.stringify({ channelId: '123', ...body }) });
+  assert.equal((await post('/mapping', { rewardId: 'reward-1', action: 'sound-alert.hype-pulse' })).status, 200);
+  const twitch = { id: 'redemption-1', broadcaster_user_id: '123', user_id: '456', user_name: 'Luna', reward: { id: 'reward-1', title: 'Pulse', cost: 100 } };
+  for (const id of ['message-1', 'message-2']) {
+    await deliver(normalizeTwitchEventSubNotification('channel.channel_points_custom_reward_redemption.add', twitch, id, new Date().toISOString()));
+  }
+  const activity = async () => (await (await fetch(base + '/activity', { headers })).json()).rows;
+  const rows = await activity();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].viewer, 'Luna');
+  assert.match(rows[0].outcome, /^Alert (started|queued)$/);
+  assert.equal((await post('/test', { rewardId: 'reward-1', action: 'tempest.dice.roll' })).status, 200);
+  const preview = (await activity())[0];
+  assert.equal(preview.viewer, 'Studio test');
+  assert.match(preview.outcome, /dice|Browser Source/i);
+  assert.equal((await post('/resolve', { channelId: 'other', id: 'redemption-1', status: 'CANCELED' })).status, 400);
+});

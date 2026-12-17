@@ -154,7 +154,9 @@ test('renderer includes orchestration and management sections with a restrictive
   assert.doesNotMatch(html, /data-nav-group="interact" data-section="world"/);
   assert.match(html, /data-nav-group="connect" data-section="twitch"/);
   assert.match(html, /data-chatbot-tab="chat"/);
-  assert.doesNotMatch(html, /data-chatbot-tab="polls"/);
+  assert.match(html, /data-chatbot-tab="polls"/);
+  assert.match(html, /data-nav-group="live" data-section="chatbot" data-view="commands"/);
+  assert.match(html, /data-nav-group="live" data-section="chatbot" data-view="moderation"/);
   assert.match(html, /data-chatbot-tab="commands"/);
   assert.match(html, /data-chatbot-tab="moderation"/);
   assert.match(html, /value="twitch-clip">Create a Twitch clip/);

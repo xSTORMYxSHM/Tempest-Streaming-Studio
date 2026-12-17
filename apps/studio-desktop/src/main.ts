@@ -39,7 +39,7 @@ import {
   validateHostedExtensionCredentials
 } from './hosted-extension';
 import { DiscordRpcTokenSet, DiscordRpcTokenStore, OFFICIAL_DISCORD_CLIENT_ID, OFFICIAL_DISCORD_TOKEN_EXCHANGE_URL, TempestDiscordRpcClient } from './discord-rpc';
-import { createHostedDiscordPairing, getHostedDiscordInstallUrl, HostedDiscordCredentials, HostedDiscordPairing, HostedDiscordStatus, OFFICIAL_HOSTED_DISCORD_URL, pollHostedDiscordPairing, TempestHostedDiscordClient, updateHostedDiscordAlias, validateHostedDiscordBaseUrl, validateHostedDiscordCredentials } from './hosted-discord';
+import { createHostedDiscordPairing, forgetHostedDiscordCredentials, getHostedDiscordInstallUrl, HostedDiscordCredentials, HostedDiscordPairing, HostedDiscordStatus, OFFICIAL_HOSTED_DISCORD_URL, pollHostedDiscordPairing, TempestHostedDiscordClient, updateHostedDiscordAlias, validateHostedDiscordBaseUrl, validateHostedDiscordCredentials } from './hosted-discord';
 import { chromeCompatibleUserAgent, isTwitchWebUrl, normalizeTwitchLogin, streamTogetherUrl } from './stream-together';
 import { boundedFetch } from './bounded-fetch';
 import { readResponseBuffer, readResponseJson } from './bounded-response';
@@ -426,8 +426,10 @@ async function hostedDiscordInstallationId(): Promise<string> {
 }
 
 async function loadHostedDiscordCredentials(): Promise<HostedDiscordCredentials | null> {
-  if (!safeStorage.isEncryptionAvailable()) return null;
-  try { return validateHostedDiscordCredentials(JSON.parse(safeStorage.decryptString(await readFile(hostedDiscordCredentialPath())))); }
+  try {
+    const encrypted = await readFile(hostedDiscordCredentialPath());
+    return validateHostedDiscordCredentials(JSON.parse(safeStorage.decryptString(encrypted)));
+  }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw new Error(`Could not read encrypted Discord bot settings: ${(error as Error).message}`);
@@ -441,7 +443,10 @@ async function saveHostedDiscordCredentials(credentials: HostedDiscordCredential
 }
 
 async function hostedDiscordStatus(): Promise<HostedDiscordStatus> {
-  const credentials = await loadHostedDiscordCredentials().catch(() => null);
+  const credentials = await loadHostedDiscordCredentials().catch((error: Error) => {
+    hostedDiscordLastError = error.message;
+    return null;
+  });
   if (hostedDiscord) return { ...hostedDiscord.status(), credentialStorage: safeStorage.isEncryptionAvailable() ? 'windows-encrypted' : 'unavailable', ...(hostedDiscordLastError ? { lastError: hostedDiscordLastError } : {}) };
   if (hostedDiscordPairing) return { state: 'pairing', paired: false, credentialStorage: safeStorage.isEncryptionAvailable() ? 'windows-encrypted' : 'unavailable', participantCount: 0, pairingCode: hostedDiscordPairing.code, pairingExpiresAt: hostedDiscordPairing.expiresAt, installUrl: hostedDiscordPairing.installUrl, ...(hostedDiscordLastError ? { lastError: hostedDiscordLastError } : {}) };
   return { state: credentials ? 'disconnected' : hostedDiscordLastError ? 'error' : 'unpaired', paired: Boolean(credentials), credentialStorage: safeStorage.isEncryptionAvailable() ? 'windows-encrypted' : 'unavailable', participantCount: 0, ...(credentials ? { guildId: credentials.guildId, studioAlias: credentials.studioAlias } : {}), ...(hostedDiscordLastError ? { lastError: hostedDiscordLastError } : {}) };
@@ -717,6 +722,19 @@ function handleDesktop<TArgs extends unknown[]>(channel: string, listener: (even
     assertTrustedDesktopSender(event);
     return listener(event, ...(args as TArgs));
   });
+}
+
+// Automatic pairing checks, startup reconnect and operator actions share credentials.
+let discordOperation: Promise<void> = Promise.resolve();
+
+function runDiscordOperation<T>(operation: () => Promise<T>): Promise<T> {
+  const result = discordOperation.then(operation);
+  discordOperation = result.then(() => {}, () => {});
+  return result;
+}
+
+function handleDiscord<TArgs extends unknown[]>(channel: string, listener: (event: IpcMainInvokeEvent, ...args: TArgs) => Promise<unknown>): void {
+  handleDesktop(channel, (event, ...args: TArgs) => runDiscordOperation(() => listener(event, ...args)));
 }
 
 function isAllowedTwitchAuthorizationNavigation(value: string): boolean {
@@ -1043,14 +1061,14 @@ function registerDesktopHandlers(): void {
     await shell.openExternal(installUrl);
     return { opened: true };
   });
-  handleDesktop('studio:begin-hosted-discord-pairing', async (_event, input: { baseUrl?: unknown; studioAlias?: unknown }) => {
+  handleDiscord('studio:begin-hosted-discord-pairing', async (_event, input: { baseUrl?: unknown; studioAlias?: unknown }) => {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows credential encryption is unavailable.');
     if (await loadHostedDiscordCredentials()) throw new Error('This Studio is already connected to a Discord server. Disconnect it before pairing another server.');
     hostedDiscordLastError = '';
     hostedDiscordPairing = await createHostedDiscordPairing(validateHostedDiscordBaseUrl(input?.baseUrl || OFFICIAL_HOSTED_DISCORD_URL), input?.studioAlias || 'Tempest Studio', await hostedDiscordInstallationId());
     return hostedDiscordStatus();
   });
-  handleDesktop('studio:check-hosted-discord-pairing', async () => {
+  handleDiscord('studio:check-hosted-discord-pairing', async () => {
     if (!hostedDiscordPairing) return hostedDiscordStatus();
     try {
       const result = await pollHostedDiscordPairing(hostedDiscordPairing);
@@ -1066,7 +1084,7 @@ function registerDesktopHandlers(): void {
       throw error;
     }
   });
-  handleDesktop('studio:update-hosted-discord-alias', async (_event, input: { studioAlias?: unknown }) => {
+  handleDiscord('studio:update-hosted-discord-alias', async (_event, input: { studioAlias?: unknown }) => {
     const credentials = await loadHostedDiscordCredentials();
     if (!credentials) throw new Error('Pair this Studio with a Discord server before changing its alias.');
     const updated = await updateHostedDiscordAlias(credentials, input?.studioAlias);
@@ -1074,32 +1092,27 @@ function registerDesktopHandlers(): void {
     await startHostedDiscord(updated);
     return hostedDiscordStatus();
   });
-  handleDesktop('studio:forget-hosted-discord', async () => {
+  handleDiscord('studio:forget-hosted-discord', async () => {
     hostedDiscordPairing = null;
     hostedDiscordLastError = '';
-    const credentials = await loadHostedDiscordCredentials();
-    if (hostedDiscord) { const active = hostedDiscord; hostedDiscord = null; await active.close(); }
-    if (credentials) {
-      const response = await hostedServiceFetch(`${credentials.baseUrl}/v1/discord/studio/current`, { method: 'DELETE', headers: { Authorization: `Bearer ${credentials.relayToken}` } });
-      if (!response.ok && response.status !== 401) {
-        const body = await readOptionalHostedJson<{ error?: string }>(response);
-        throw new Error(body.error || 'Tempest Signal could not unlink this Discord server.');
-      }
+    const unlinkWarning = await forgetHostedDiscordCredentials(hostedDiscordCredentialPath(), loadHostedDiscordCredentials);
+    if (hostedDiscord) {
+      const active = hostedDiscord;
+      hostedDiscord = null;
+      await active.close();
     }
-    await unlink(hostedDiscordCredentialPath()).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; });
-    await publishDiscordState({ connected: false, participants: [] });
-    return hostedDiscordStatus();
+    return { ...await hostedDiscordStatus(), unlinkWarning };
   });
-  ipcMain.handle('studio:connect-discord-voice', async () => {
+  handleDiscord('studio:connect-discord-voice', async () => {
     if (!discordRpc) throw new Error('Discord Voice is not running.');
     if (hostedDiscordPairing || await loadHostedDiscordCredentials()) throw new Error('Disconnect Discord Server Bot before using Discord Local.');
     return discordRpc.connect(true);
   });
-  ipcMain.handle('studio:disconnect-discord-voice', () => {
+  handleDiscord('studio:disconnect-discord-voice', () => {
     if (!discordRpc) throw new Error('Discord Voice is not running.');
     return discordRpc.disconnect();
   });
-  ipcMain.handle('studio:forget-discord-voice', () => {
+  handleDiscord('studio:forget-discord-voice', () => {
     if (!discordRpc) throw new Error('Discord Voice is not running.');
     return discordRpc.forget();
   });
@@ -1725,7 +1738,7 @@ app.whenReady().then(async () => {
   });
   registerDesktopHandlers();
   mainWindow = createWindow();
-  if (!savedHostedDiscord && discordRpc.status().configured) void discordRpc.connect(false).catch(() => {});
+  if (!savedHostedDiscord && discordRpc.status().configured) void runDiscordOperation(() => discordRpc!.connect(false)).catch(() => {});
 
   if (app.isPackaged && !process.argv.includes('--smoke-test') && !captureArgument) {
     configureStudioUpdater();

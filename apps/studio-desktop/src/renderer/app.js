@@ -77,6 +77,7 @@
     { section: 'overview', group: 'home', description: 'Studio status, setup progress, and shortcuts.', keywords: 'start dashboard home' },
     { section: 'chatbot', group: 'live', view: 'chat', title: 'Live Chat', description: 'Read and send Twitch chat from one workspace.', keywords: 'audience bot messages shared chat' },
     { section: 'chatbot', group: 'live', view: 'polls', title: 'Chat Polls', description: 'Start a number poll and count each chatter once.', keywords: 'audience vote voting survey' },
+    { section: 'chatbot', group: 'live', view: 'rewards', title: 'Channel Points', description: 'Map Twitch rewards and review redemptions.', keywords: 'redeem refund reward queue' },
     { section: 'chatbot', group: 'live', view: 'commands', title: 'Chat Commands', description: 'Create and edit the commands viewers use in chat.', keywords: 'bot custom command response tempest' },
     { section: 'chatbot', group: 'live', view: 'automation', title: 'Chat Automation', description: 'Schedule automatic messages by time or chat activity.', keywords: 'timer repeating message interval' },
     { section: 'chatbot', group: 'live', view: 'moderation', title: 'Chat Moderation', description: 'Review and configure live moderation controls.', keywords: 'mods safety blocked users' },
@@ -660,11 +661,9 @@
   }
 
   function switchChatbotTab(tab) {
-    if (!['chat', 'polls', 'commands', 'automation', 'moderation', 'setup'].includes(tab)) return;
+    if (!['chat', 'polls', 'rewards', 'commands', 'automation', 'moderation', 'setup'].includes(tab)) return;
     chatbotWorkspaceTab = tab;
     const pollsStandalone = tab === 'polls';
-    const tabList = document.querySelector('.chatbot-feature-tabs');
-    if (tabList) tabList.hidden = pollsStandalone;
     $('#chatbotPageEyebrow').textContent = pollsStandalone ? 'LIVE AUDIENCE' : 'CHATBOT + LIVE AUDIENCE';
     $('#chatbotPageTitle').textContent = pollsStandalone ? 'Polls' : 'Chatbot';
     $('#chatbotPageDescription').textContent = pollsStandalone
@@ -680,6 +679,12 @@
       button.setAttribute('aria-selected', String(active));
     });
     document.querySelectorAll('[data-chatbot-panel]').forEach((panel) => { panel.hidden = panel.dataset.chatbotPanel !== tab; });
+    if (tab === 'rewards') {
+      $('#chatbotPageTitle').textContent = 'Channel Points';
+      $('#sectionTitle').textContent = 'Channel Points';
+      $('#chatbotPageDescription').textContent = 'Choose what Studio runs when a viewer redeems a Twitch reward.';
+      void loadRewardCatalog();
+    }
     syncPrimaryNavigation('chatbot', tab);
   }
 
@@ -2036,7 +2041,7 @@
     $('#discordVoiceConnectionStatus').innerHTML = `<strong>Discord:</strong> ${escapeHtml(connectionMessage)}`;
     $('#connectDiscordVoice').disabled = hosted.paired || hosted.state === 'pairing' || rpc.state === 'connecting' || rpc.state === 'connected' || !rpc.configured;
     $('#disconnectDiscordVoice').disabled = rpc.state !== 'connected' && rpc.state !== 'error';
-    $('#forgetDiscordVoice').disabled = rpc.state === 'unconfigured';
+    $('#forgetDiscordVoice').disabled = !rpc.state;
     $('#hostedDiscordBadge').textContent = hosted.state === 'connected' ? 'CONNECTED' : hosted.state === 'pairing' ? 'PAIRING' : hosted.paired ? 'PAIRED' : 'NOT PAIRED';
     $('#hostedDiscordBadge').classList.toggle('installed', hosted.state === 'connected');
     $('#hostedDiscordPairing').innerHTML = hosted.state === 'pairing'
@@ -2050,7 +2055,7 @@
     $('#beginHostedDiscordPairing').disabled = hosted.paired || hosted.credentialStorage === 'unavailable';
     $('#checkHostedDiscordPairing').disabled = hosted.state !== 'pairing';
     $('#saveHostedDiscordAlias').disabled = !hosted.paired || hosted.state === 'pairing';
-    $('#forgetHostedDiscord').disabled = !hosted.paired && hosted.state !== 'pairing';
+    $('#forgetHostedDiscord').disabled = !hosted.paired && hosted.state !== 'pairing' && hosted.state !== 'error' && hosted.credentialStorage !== 'unavailable';
     hostedAliasInput.disabled = hosted.state === 'pairing';
     const editingDiscordProfile = discordCanvasDrag || document.activeElement?.closest?.('#discordVoiceParticipantGrid');
     if (editingDiscordProfile && !force) return;
@@ -2622,6 +2627,129 @@
     } catch (error) { toast(error.message, true); }
   }
 
+  const rewardBase = '/v1/integrations/twitch/rewards';
+  let rewardCatalog;
+  let catalogRequest = 0;
+  let pendingRequest = 0;
+  let pendingCursor = '';
+  let rewardBusy = false;
+
+  function selectedReward() {
+    return rewardCatalog?.rewards.find(item => item.id === $('#rewardPicker').value);
+  }
+
+  function rewardControls() {
+    const reward = selectedReward();
+    $('#saveRewardAction').disabled = !reward || rewardBusy;
+    $('#testRewardAction').disabled = !reward || !$('#rewardAction').value || rewardBusy;
+    $('#pauseReward').hidden = !reward?.manageable;
+    $('#pauseReward').disabled = rewardBusy;
+    $('#pauseReward').textContent = reward?.paused ? 'Resume reward' : 'Pause reward';
+    $('#loadPendingRewards').disabled = !reward?.manageable || rewardBusy;
+    $('#createReward').disabled = !rewardCatalog?.canManage || rewardBusy;
+    $('#grantRewardAccess').hidden = Boolean(rewardCatalog?.canManage);
+    $('#grantRewardAccess').disabled = rewardBusy;
+    $('#rewardPicker').disabled = rewardBusy;
+    $('#rewardAction').disabled = rewardBusy;
+    $('#reloadRewards').disabled = rewardBusy;
+  }
+
+  function selectReward() {
+    const reward = selectedReward();
+    const action = rewardCatalog?.mappings[reward?.id] || '';
+    const effects = rewardCatalog?.actions || [];
+    const options = [new Option('Observe only', ''), ...effects.map(item => new Option(item.name, item.id))];
+    if (action && !effects.some(item => item.id === action)) options.push(new Option(action, action));
+    $('#rewardAction').replaceChildren(...options);
+    $('#rewardAction').value = action;
+    const icon = $('#rewardIcon');
+    icon.hidden = !reward?.icon?.startsWith('https://static-cdn.jtvnw.net/');
+    if (!icon.hidden) icon.src = reward.icon;
+    else icon.removeAttribute('src');
+    ++pendingRequest;
+    pendingCursor = '';
+    $('#morePendingRewards').hidden = true;
+    $('#rewardPending').textContent = reward?.manageable ? 'Load pending requests for this reward.' : 'Manage this reward’s queue on Twitch.';
+    rewardControls();
+  }
+
+  async function loadRewardCatalog(preferredId) {
+    const request = ++catalogRequest;
+    const current = preferredId || selectedReward()?.id;
+    $('#rewardStatus').textContent = 'Loading Twitch rewards…';
+    try {
+      const catalog = await api(rewardBase);
+      if (request !== catalogRequest) return;
+      rewardCatalog = catalog;
+      $('#rewardPicker').replaceChildren(...catalog.rewards.map(item => new Option(`${item.title} · ${item.cost} pts${item.paused ? ' · paused' : !item.enabled ? ' · disabled' : ''}`, item.id)));
+      if (catalog.rewards.some(item => item.id === current)) $('#rewardPicker').value = current;
+      $('#rewardStatus').textContent = catalog.rewards.length ? 'Choose a reward and the action to run.' : 'This Twitch channel has no custom rewards yet.';
+    } catch (error) {
+      if (request !== catalogRequest) return;
+      rewardCatalog = undefined;
+      $('#rewardPicker').replaceChildren();
+      $('#rewardStatus').textContent = error.message;
+    }
+    selectReward();
+  }
+
+  function rewardPost(route, body = {}) {
+    return api(rewardBase + '/' + route, { method: 'POST', body: { ...body, channelId: rewardCatalog?.channelId } });
+  }
+
+  async function loadPendingRewards(more = false) {
+    const reward = selectedReward();
+    if (!reward?.manageable) return;
+    const request = ++pendingRequest;
+    const result = await rewardPost('pending', { rewardId: reward.id, after: more ? pendingCursor : '' });
+    if (request !== pendingRequest) return;
+    const list = $('#rewardPending');
+    if (!more) list.replaceChildren();
+    for (const row of result.rows) {
+      const entry = document.createElement('div');
+      entry.className = 'chat-overlay-actions';
+      const name = document.createElement('strong');
+      name.textContent = row.viewer + (row.input ? ' · ' + row.input : '');
+      entry.append(name);
+      for (const [status, label] of [['FULFILLED', 'Fulfill'], ['CANCELED', 'Cancel and refund']]) {
+        const button = document.createElement('button');
+        button.className = 'secondary-button';
+        button.textContent = label;
+        button.addEventListener('click', () => runRewardAction(async () => {
+          if (!confirm(label + ' this redemption for ' + row.viewer + '?')) return;
+          await rewardPost('resolve', { rewardId: reward.id, id: row.id, status });
+          await loadPendingRewards();
+        }));
+        entry.append(button);
+      }
+      list.append(entry);
+    }
+    if (!list.childElementCount) list.textContent = 'No pending redemptions.';
+    pendingCursor = result.cursor || '';
+    $('#morePendingRewards').hidden = !pendingCursor;
+  }
+
+  async function runRewardAction(operation) {
+    if (rewardBusy) return;
+    rewardBusy = true;
+    rewardControls();
+    try { await operation(); }
+    catch (error) { toast(error.message, true); }
+    finally { rewardBusy = false; rewardControls(); }
+  }
+
+  function renderRewardActivity() {
+    const activity = state.rewardActivity;
+    const rows = activity?.rows || [];
+    $('#rewardActivity').replaceChildren(...rows.map(row => {
+      const entry = document.createElement('p');
+      entry.textContent = `${new Date(row.time).toLocaleTimeString()} · ${row.viewer} · ${row.title} · ${row.outcome}`;
+      return entry;
+    }));
+    if (!rows.length) $('#rewardActivity').textContent = 'No redemptions received in this Studio session.';
+    if (rewardCatalog && rewardCatalog.channelId !== activity?.channelId) void loadRewardCatalog();
+  }
+
   function renderTwitchPrediction() {
     const predictionState = state.twitch?.predictions || { authorized: false, available: false };
     const prediction = predictionState.current;
@@ -3016,10 +3144,10 @@
     }
   }
 
-  async function connectTwitch() {
+  async function connectTwitch(manageRewards = false) {
     try {
-      await saveTwitchConfiguration({ quiet: true });
-      const authorization = await api('/v1/integrations/twitch/oauth/device', { method: 'POST', body: {} });
+      if (manageRewards !== true) await saveTwitchConfiguration({ quiet: true });
+      const authorization = await api('/v1/integrations/twitch/oauth/device', { method: 'POST', body: { manageRewards: manageRewards === true } });
       state.twitchDeviceAuthorization = authorization;
       state.twitch.oauth.state = 'authorization-pending';
       renderTwitch();
@@ -3925,7 +4053,10 @@
     else if (activeSection === 'twitchSection' && changed('twitch', 'localExtension', 'hostedExtension', 'extensionFeatures')) {
       if (changed('twitch', 'localExtension')) renderLocalExtension();
       renderHostedExtension();
-    } else if (activeSection === 'chatbotSection' && changed('chatbot')) renderChatbot();
+    } else if (activeSection === 'chatbotSection') {
+      if (changed('chatbot')) renderChatbot();
+      if (chatbotWorkspaceTab === 'rewards' && changed('rewardActivity')) renderRewardActivity();
+    }
     else if (activeSection === 'dualformatSection' && changed('runtimeSummary', 'visualAlerts')) renderDualFormat();
     else if (activeSection === 'simulcastSection' && changed('runtimeSummary')) renderSimulcast();
     else if (activeSection === 'apiSection' && changed('runtimeSummary', 'warudo', 'vtubeStudio')) {
@@ -3980,6 +4111,7 @@
       add('localExtension', () => window.tempestStudio.getLocalExtensionStatus());
       add('hostedExtension', () => window.tempestStudio.getHostedExtensionStatus());
     } else if (activeSection === 'chatbotSection') {
+      if (chatbotWorkspaceTab === 'rewards') add('rewardActivity', () => api(rewardBase + '/activity'));
       add('chatbot', () => api('/v1/chatbot'));
     } else if (activeSection === 'dualformatSection') add('visualAlerts', () => api('/v1/visual-alerts'));
     else if (activeSection === 'apiSection') {
@@ -4038,7 +4170,7 @@
       if (refreshed.assets) state.assets = refreshed.assets.assets || [];
       if (refreshed.soundAlerts) state.soundAlerts = refreshed.soundAlerts;
       if (refreshed.twitchVisualAlerts) state.twitchVisualAlerts = refreshed.twitchVisualAlerts;
-      for (const key of ['safety', 'twitch', 'chatbot', 'visualAlerts', 'diceOverlay', 'chatOverlay', 'emoteWall', 'twitchExperiences', 'discordVoice', 'unifiedStage', 'interactiveStage', 'extensionFeatures', 'discordRpc', 'hostedDiscord', 'warudo', 'vtubeStudio', 'localExtension', 'hostedExtension', 'alertHistory', 'alertDiagnostics']) {
+      for (const key of ['rewardActivity', 'safety', 'twitch', 'chatbot', 'visualAlerts', 'diceOverlay', 'chatOverlay', 'emoteWall', 'twitchExperiences', 'discordVoice', 'unifiedStage', 'interactiveStage', 'extensionFeatures', 'discordRpc', 'hostedDiscord', 'warudo', 'vtubeStudio', 'localExtension', 'hostedExtension', 'alertHistory', 'alertDiagnostics']) {
         if (Object.hasOwn(refreshed, key)) state[key] = refreshed[key];
       }
       renderBridgeStatus(true);
@@ -5584,11 +5716,11 @@
   }
 
   async function forgetHostedDiscord() {
-    if (!confirm('Disconnect this Studio from the hosted Discord bot? Saved guest artwork stays on this computer.')) return;
+    if (!confirm('Forget this Studio’s hosted Discord pairing and unlink it from the server if reachable? Your guest artwork stays here.')) return;
     try {
       state.hostedDiscord = await window.tempestStudio.forgetHostedDiscord();
       renderDiscordVoice();
-      toast('Hosted Discord binding disconnected.');
+      toast(state.hostedDiscord.unlinkWarning || 'Hosted Discord pairing forgotten.', Boolean(state.hostedDiscord.unlinkWarning));
     } catch (error) { toast(error.message, true); }
   }
 
@@ -5619,7 +5751,7 @@
   async function forgetDiscordVoice() {
     try {
       state.discordRpc = await window.tempestStudio.forgetDiscordVoice();
-      state.discordVoice = await api('/v1/discord-voice');
+      state.discordVoice = await api('/v1/discord-voice').catch(() => state.discordVoice);
       renderDiscordVoice();
       toast('Discord authorization removed from this computer.');
     } catch (error) { toast(error.message, true); }
@@ -6577,6 +6709,43 @@
     $('#stopChatbotPoll').addEventListener('click', stopChatbotPoll);
     $('#clearChatbotPoll').addEventListener('click', clearChatbotPoll);
     $('#copyChatbotPollOverlayUrl').addEventListener('click', (event) => copyToClipboard($('#chatbotPollOverlayUrl').textContent, event.currentTarget));
+    $('#rewardPicker').addEventListener('change', selectReward);
+    $('#rewardAction').addEventListener('change', rewardControls);
+    $('#reloadRewards').addEventListener('click', () => runRewardAction(() => loadRewardCatalog()));
+    $('#grantRewardAccess').addEventListener('click', () => {
+      showSection('twitch');
+      void connectTwitch(true);
+    });
+    $('#saveRewardAction').addEventListener('click', () => runRewardAction(async () => {
+      const reward = selectedReward();
+      const action = $('#rewardAction').value;
+      await rewardPost('mapping', { rewardId: reward.id, action });
+      rewardCatalog.mappings[reward.id] = action;
+      state.twitch = await api('/v1/integrations/twitch');
+      renderTwitch();
+      toast('Reward mapping saved.');
+    }));
+    $('#testRewardAction').addEventListener('click', () => runRewardAction(async () => {
+      await rewardPost('test', { rewardId: selectedReward().id, action: $('#rewardAction').value });
+      toast('Test sent. See recent redemption activity for the result.');
+    }));
+    $('#pauseReward').addEventListener('click', () => runRewardAction(async () => {
+      const reward = selectedReward();
+      await rewardPost('pause', { rewardId: reward.id, paused: !reward.paused });
+      await loadRewardCatalog(reward.id);
+    }));
+    $('#loadPendingRewards').addEventListener('click', () => runRewardAction(() => loadPendingRewards()));
+    $('#morePendingRewards').addEventListener('click', () => runRewardAction(() => loadPendingRewards(true)));
+    $('#createRewardForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      void runRewardAction(async () => {
+        const created = await rewardPost('create', Object.fromEntries(new FormData(form)));
+        form.reset();
+        await loadRewardCatalog(created.id);
+        toast('Reward created on Twitch. Choose its Studio action.');
+      });
+    });
     $('#twitchPredictionForm').addEventListener('submit', startTwitchPrediction);
     $('#refreshTwitchPrediction').addEventListener('click', refreshTwitchPrediction);
     $('#lockTwitchPrediction').addEventListener('click', () => endTwitchPrediction('LOCKED'));

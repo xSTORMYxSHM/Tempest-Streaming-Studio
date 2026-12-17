@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.2 — Live tools and Channel Points
+
+- Added an On Air reward picker, action preview and recent redemption activity. Live Twitch redemptions now dispatch mapped actions.
+- Added optional Twitch authorization for reward creation, pause and resume, fulfillment and refunds.
+- Promoted commands and moderation to On Air and kept navigation available from Polls.
+- Fixed Discord local reauthorization and hosted pairing recovery.
+
 ## 1.8.1 — Tempest Mainframe
 
 Released 2026-12-13.

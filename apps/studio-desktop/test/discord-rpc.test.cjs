@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DISCORD_RPC_AUTHORIZATION_SCOPES, describeDiscordRpcFailure, discordIpcPaths, encodeDiscordRpcFrame, readDiscordRpcFrames } = require('../dist/discord-rpc');
+const { TempestDiscordRpcClient, DISCORD_RPC_AUTHORIZATION_SCOPES, describeDiscordRpcFailure, discordIpcPaths, encodeDiscordRpcFrame, readDiscordRpcFrames } = require('../dist/discord-rpc');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
@@ -52,4 +52,41 @@ test('cleans up Discord READY polling and bounds queued dispatch state', () => {
   assert.match(source, /this\.eventWaiters\.clear\(\)/);
   assert.match(source, /refreshSelectedChannelCoalesced/);
   assert.match(source, /this\.channelRefreshPending = true/);
+});
+
+test('a rejected expired refresh can be followed by a fresh interactive authorization', async () => {
+  const client = new TempestDiscordRpcClient({
+    clientId: 'test', tokenExchangeUrl: 'https://example.test', tokenStore: {
+      available: true, load: async () => ({ accessToken: 'old', refreshToken: 'revoked', expiresAt: new Date(0).toISOString() })
+    }, publishState: async () => {}
+  });
+  const attempts = [];
+  client.openPipe = async () => {};
+  client.waitForEvent = async () => ({});
+  client.refresh = async () => { attempts.push('refresh'); throw new Error('invalid_grant'); };
+  client.authorize = async () => { attempts.push('authorize'); return { accessToken: 'fresh' }; };
+  client.command = async (cmd, args) => { if (cmd === 'AUTHENTICATE') attempts.push(args.access_token); };
+  client.refreshSelectedChannelCoalesced = async () => {};
+  assert.equal((await client.connect(false)).state, 'authorization-required');
+  assert.deepEqual(attempts, ['refresh']);
+  assert.equal((await client.connect(true)).state, 'connected');
+  assert.deepEqual(attempts, ['refresh', 'refresh', 'authorize', 'fresh']);
+});
+
+test('forget clears local authorization and identity when the guest overlay is unavailable', async () => {
+  let cleared = false;
+  let published = false;
+  const client = new TempestDiscordRpcClient({
+    clientId: 'test', tokenExchangeUrl: 'https://example.test',
+    tokenStore: { available: true, clear: async () => { cleared = true; } },
+    publishState: async () => { published = true; throw new Error('bridge offline'); }
+  });
+  client.phase = 'connected';
+  client.currentUserName = 'previous account';
+  client.lastError = 'old failure';
+  const status = await client.forget();
+  assert.ok(cleared && published);
+  assert.equal(status.state, 'authorization-required');
+  assert.equal(status.userName, undefined);
+  assert.equal(status.lastError, undefined);
 });

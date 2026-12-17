@@ -1,6 +1,6 @@
 {
   "name": "@tempest/contracts",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "private": true,
   "description": "Versioned Tempest Streaming Studio API and asset contracts.",
   "main": "dist/index.js",

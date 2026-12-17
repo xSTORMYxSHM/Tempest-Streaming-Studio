@@ -746,9 +746,59 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
     };
   };
 
+  const rewardActivity: Array<{ channelId: string; id: string; title: string; viewer: string; outcome: string; time: string }> = [];
+  const rewardActions = () => [
+    { id: diceExtensionCatalogItem.id, name: 'Roll a d20' },
+    ...soundAlerts.list().map(alert => ({ id: alert.id, name: alert.name })),
+    ...registry.listWorkflows().filter(flow => flow.trigger.type === 'twitch.channel-points').map(flow => ({ id: flow.trigger.action, name: flow.name }))
+  ];
+  const dispatchReward = async (event: TempestNormalizedTwitchEvent, preview = false) => {
+    const action = String(event.payload.action || '');
+    const viewer = event.viewer?.displayName || event.viewer?.login || 'Viewer';
+    const row = { channelId: event.channel.id, id: event.id, title: String(event.payload.rewardTitle || 'Reward'), viewer, outcome: 'Received', time: event.occurredAt };
+    rewardActivity.unshift(row);
+    if (rewardActivity.length > 100) rewardActivity.pop();
+    try {
+      const alert = soundAlerts.find(String(event.payload.alertId || event.payload.cue || action));
+      if (alert) {
+        const result = await triggerSoundAlert(alert.id, { source: preview ? 'studio.operator' : 'twitch.channel-points',
+          eventId: event.id, viewerId: event.viewer?.id, viewerName: viewer, simulateMissing: false });
+        row.outcome = result.queued ? 'Alert queued' : 'Alert started';
+        return result;
+      }
+      if (action === diceExtensionCatalogItem.id) {
+        if (!workflowEngine!.safetyState().armed) throw new Error('Viewer interactions are disarmed.');
+        row.outcome = 'Rolling';
+        void diceOverlay.roll({ expression: '1d20', rollerName: viewer, reason: preview ? 'Studio test' : row.title })
+          .then(roll => { row.outcome = `Rolled ${roll.total}`; }, error => { row.outcome = error.message; });
+        return { eventId: event.id };
+      }
+      const visual = !preview && twitchVisualAlerts.findForEvent(event);
+      if (visual && visual.enabled) {
+        const result = await queueTwitchAlert(visual, event, 'twitch.eventsub');
+        row.outcome = result.queued ? 'Twitch alert queued' : 'Twitch alert started';
+      } else row.outcome = 'No action mapped';
+      if (action) {
+        const flow = registry.listWorkflows().find(item => item.enabled && item.trigger.type === 'twitch.channel-points' && item.trigger.action === action);
+        if (!flow) throw new Error('Mapped action is disabled or unavailable.');
+        const run = await workflowEngine!.trigger(flow.id, { source: preview ? 'studio.operator' : 'twitch.channel-points',
+          eventId: event.id, viewerId: event.viewer?.id, viewerName: viewer, payload: { ...event.payload, dedupeId: event.id } });
+        broadcastSystemEvent('workflow.started', run);
+        row.outcome = 'Workflow started';
+        return { eventId: event.id, run };
+      }
+      return { eventId: event.id };
+    } catch (error) {
+      row.outcome = (error as Error).message;
+      workflowEngine!.recordExternalEvent('studio.reward.action-failed', 'warning', row.outcome, { eventId: event.id });
+      throw error;
+    }
+  };
+
   ingestChatEvent = async (event) => {
     if (event.source === 'twitch') {
       const ingestion = twitchGateway.ingest(event);
+      event = ingestion.event;
       if (ingestion.duplicate) {
         workflowEngine!.recordExternalEvent('integration.event.duplicate', 'info', `Duplicate Twitch event ${event.id} was ignored.`, { eventId: event.id, topic: event.topic });
         return;
@@ -772,6 +822,10 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
     if (event.source === 'twitch') {
       emoteWall.push(event);
       twitchExperiences.ingest(event);
+      if (event.topic === 'viewer.reward.redeemed') {
+        await dispatchReward(event).catch(() => {});
+        return;
+      }
       const twitchVisual = twitchVisualAlerts.findForEvent(event);
       if (twitchVisual?.enabled) await queueTwitchAlert(twitchVisual, event, 'twitch.chat');
     }
@@ -1783,6 +1837,41 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
       if (request.method === 'GET' && requestUrl.pathname === '/v1/integrations/twitch') {
         return sendJson(response, 200, twitchGateway.status());
       }
+      const rewardsPath = '/v1/integrations/twitch/rewards';
+      if (requestUrl.pathname === rewardsPath && request.method === 'GET') {
+        return sendJson(response, 200, { ...await twitchGateway.listRewards(), actions: rewardActions(), mappings: twitchGateway.status().rewardMappings });
+      }
+      if (requestUrl.pathname === rewardsPath + '/activity' && request.method === 'GET') {
+        const channelId = twitchGateway.connectionAuthorization()?.channelId;
+        return sendJson(response, 200, { channelId, rows: rewardActivity.filter(item => item.channelId === channelId) });
+      }
+      if (request.method === 'POST' && requestUrl.pathname.startsWith(rewardsPath + '/')) {
+        const body = await readJson(request) as Record<string, unknown>;
+        const account = twitchGateway.connectionAuthorization();
+        if (!account || account.channelId !== body.channelId) throw new Error('Twitch account changed. Refresh Channel Points.');
+        const rewardId = String(body.rewardId || '');
+        const action = String(body.action || '');
+        switch (requestUrl.pathname.slice(rewardsPath.length + 1)) {
+          case 'mapping':
+            await twitchGateway.saveRewardMapping(rewardId, action);
+            return sendJson(response, 200, { saved: true });
+          case 'test':
+            if (!action || !rewardActions().some(item => item.id === action)) throw new Error('Select an available Studio action.');
+            return sendJson(response, 200, await dispatchReward({
+              schemaVersion: 1, id: globalThis.crypto.randomUUID(), occurredAt: new Date().toISOString(), source: 'twitch',
+              topic: 'viewer.reward.redeemed', channel: { id: account.channelId, login: account.channelLogin },
+              viewer: { id: account.channelId, displayName: 'Studio test' }, payload: { action, rewardId, rewardTitle: 'Test effect' }
+            }, true));
+          case 'create': return sendJson(response, 201, await twitchGateway.createReward(body));
+          case 'pause':
+            await twitchGateway.pauseReward(rewardId, body.paused);
+            return sendJson(response, 200, { saved: true });
+          case 'pending': return sendJson(response, 200, await twitchGateway.pendingRedemptions(rewardId, String(body.after || '')));
+          case 'resolve':
+            await twitchGateway.resolveRedemption(rewardId, String(body.id || ''), body.status);
+            return sendJson(response, 200, { saved: true });
+        }
+      }
       if (request.method === 'POST' && requestUrl.pathname === '/v1/integrations/twitch/predictions/refresh') {
         return sendJson(response, 200, await twitchGateway.refreshPrediction());
       }
@@ -1801,7 +1890,7 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
         return sendJson(response, 200, status);
       }
       if (request.method === 'POST' && requestUrl.pathname === '/v1/integrations/twitch/oauth/device') {
-        return sendJson(response, 201, await twitchGateway.startDeviceAuthorization());
+        return sendJson(response, 201, await twitchGateway.startDeviceAuthorization(((await readJson(request)) as { manageRewards?: boolean }).manageRewards === true));
       }
       if (request.method === 'POST' && requestUrl.pathname === '/v1/integrations/twitch/oauth/poll') {
         const result = await twitchGateway.pollDeviceAuthorization();
@@ -2009,13 +2098,16 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
           if (outcomes.length) return sendJson(response, 202, { accepted: true, duplicate: false, eventId: event.id, recipes: outcomes });
         }
 
-        if ((event.topic === 'viewer.interaction.requested' || event.topic === 'viewer.reward.redeemed') && configuredAlert) {
+        if (event.topic === 'viewer.reward.redeemed') {
+          return sendJson(response, 202, { accepted: true, duplicate: false, ...await dispatchReward(event) });
+        }
+        if (event.topic === 'viewer.interaction.requested' && configuredAlert) {
           const rawPlacement = event.payload.placement;
           const placement = configuredAlert.placementMode === 'viewer' && rawPlacement && typeof rawPlacement === 'object' && !Array.isArray(rawPlacement)
             ? { x: Number((rawPlacement as Record<string, unknown>).x), y: Number((rawPlacement as Record<string, unknown>).y) }
             : undefined;
           const result = await triggerSoundAlert(configuredAlert.id, {
-            source: event.topic === 'viewer.reward.redeemed' ? 'twitch.channel-points' : 'twitch.extension',
+            source: 'twitch.extension',
             eventId: event.id,
             viewerId: event.viewer?.id,
             viewerName: event.viewer?.displayName || event.viewer?.login,
@@ -2028,13 +2120,13 @@ export async function startTempestBridge(options: StartBridgeOptions): Promise<T
         const twitchVisual = twitchVisualAlerts.findForEvent(event);
         if (twitchVisual?.enabled) await queueTwitchAlert(twitchVisual, event, 'twitch.eventsub');
         const triggerType = event.topic === 'viewer.interaction.requested' ? 'viewer.interaction'
-          : event.topic === 'viewer.reward.redeemed' ? 'twitch.channel-points'
+
             : event.topic === 'viewer.cheer.received' && action ? 'twitch.cheer' : undefined;
         const workflow = triggerType && action ? registry.listWorkflows().find((entry) => entry.enabled && entry.trigger.type === triggerType && entry.trigger.action === action) : undefined;
         if (!workflow) return sendJson(response, 202, { accepted: true, duplicate: false, eventId: event.id, ...(raidAutomation ? { raidAutomation } : {}) });
 
         const run = await workflowEngine.trigger(workflow.id, {
-          source: event.topic === 'viewer.reward.redeemed' ? 'twitch.channel-points' : event.topic === 'viewer.cheer.received' ? 'twitch.cheer' : 'twitch.extension',
+          source: event.topic === 'viewer.cheer.received' ? 'twitch.cheer' : 'twitch.extension',
           eventId: event.id,
           viewerId: event.viewer?.id,
           viewerName: event.viewer?.displayName || event.viewer?.login,

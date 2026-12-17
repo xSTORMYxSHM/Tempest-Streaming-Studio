@@ -56,6 +56,7 @@ interface TwitchValidatedIdentity {
 }
 
 interface PendingDeviceAuthorization {
+  scopes: string[];
   deviceCode: string;
   userCode: string;
   verificationUri: string;
@@ -392,16 +393,17 @@ export class TwitchIntegrationGateway {
     return this.status();
   }
 
-  async startDeviceAuthorization(): Promise<{ userCode: string; verificationUri: string; expiresAt: string; intervalSeconds: number }> {
+  async startDeviceAuthorization(manageRewards = false): Promise<{ userCode: string; verificationUri: string; expiresAt: string; intervalSeconds: number }> {
     if (!this.configuration.clientId) throw new Error('Twitch sign-in is not configured.');
     if (!this.credentialStore?.available) throw new Error('Secure operating-system credential storage is unavailable.');
-    const body = new URLSearchParams({ client_id: this.configuration.clientId, scopes: this.configuration.scopes.join(' ') });
+    const scopes = [...new Set([...this.configuration.scopes, ...(manageRewards ? ['channel:manage:redemptions'] : [])])];
+    const body = new URLSearchParams({ client_id: this.configuration.clientId, scopes: scopes.join(' ') });
     const response = await this.request('https://id.twitch.tv/oauth2/device', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
     const result = await readBoundedJsonResponse<{ device_code?: string; user_code?: string; verification_uri?: string; expires_in?: number; interval?: number; message?: string }>(response, maximumProviderResponseBytes);
     if (!response.ok || !result.device_code || !result.user_code || !result.verification_uri) throw new Error(describeTwitchOAuthError(result.message, `Twitch device authorization failed with ${response.status}.`));
     const intervalSeconds = Math.max(1, Number(result.interval) || 5);
     this.pendingDevice = {
-      deviceCode: result.device_code,
+      scopes, deviceCode: result.device_code,
       userCode: result.user_code,
       verificationUri: result.verification_uri,
       expiresAt: Date.now() + Math.max(60, Number(result.expires_in) || 1800) * 1000,
@@ -427,7 +429,7 @@ export class TwitchIntegrationGateway {
     pending.nextPollAt = Date.now() + pending.intervalSeconds * 1000;
     const body = new URLSearchParams({
       client_id: this.configuration.clientId,
-      scopes: this.configuration.scopes.join(' '),
+      scopes: pending.scopes.join(' '),
       device_code: pending.deviceCode,
       grant_type: 'urn:ietf:params:oauth:grant-type:device_code'
     });
@@ -444,7 +446,7 @@ export class TwitchIntegrationGateway {
       accessToken: result.access_token,
       refreshToken: result.refresh_token,
       expiresAt: new Date(Date.now() + Math.max(1, Number(result.expires_in) || 14400) * 1000).toISOString(),
-      scopes: Array.isArray(result.scope) ? result.scope : this.configuration.scopes
+      scopes: Array.isArray(result.scope) ? result.scope : pending.scopes
     };
     await credentialStore.save(this.tokens);
     this.pendingDevice = null;
@@ -469,6 +471,7 @@ export class TwitchIntegrationGateway {
       throw new Error(this.lastError);
     }
     if (result.client_id !== this.configuration.clientId) throw new Error('Stored Twitch token belongs to a different client ID. Reconnect Twitch.');
+    if (this.identity && this.identity.userId !== result.user_id) this.stopEventSub();
     this.identity = { clientId: result.client_id, login: result.login, userId: result.user_id };
     this.tokens.scopes = Array.isArray(result.scopes) ? result.scopes : this.tokens.scopes;
     if (Number(result.expires_in) > 0) this.tokens.expiresAt = new Date(Date.now() + Number(result.expires_in) * 1000).toISOString();
@@ -487,6 +490,70 @@ export class TwitchIntegrationGateway {
     }
     await this.clearAuthorization(true);
     return this.status();
+  }
+
+  private async rewardRequest(method: string, parameters: Record<string, string> = {}, body?: object, redemptions = false) {
+    if (!this.identity || !this.tokens || this.oauthState !== 'authorized') throw new Error('Connect the broadcaster Twitch account to load Channel Points.');
+    const canManage = this.tokens.scopes.includes('channel:manage:redemptions');
+    if (method !== 'GET' && !canManage) throw new Error('Authorize reward management in Studio first.');
+    const query = new URLSearchParams({ ...parameters, broadcaster_id: this.identity.userId });
+    const endpoint = 'https://api.twitch.tv/helix/channel_points/custom_rewards' + (redemptions ? '/redemptions' : '');
+    const response = await this.request(endpoint + '?' + query, {
+      method, headers: this.helixHeaders(this.tokens.accessToken, Boolean(body)), ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const result = await readBoundedJsonResponse<{ data?: Record<string, unknown>[]; message?: string; pagination?: { cursor?: string } }>(response, maximumProviderResponseBytes);
+    if (!response.ok) throw new Error(result.message || `Twitch reward request failed with ${response.status}.`);
+    if (!Array.isArray(result.data)) throw new Error('Twitch returned an invalid reward response.');
+    return { rows: result.data, cursor: result.pagination?.cursor };
+  }
+
+  async listRewards() {
+    const canManage = this.tokens?.scopes.includes('channel:manage:redemptions') === true;
+    const channelId = this.identity?.userId;
+    const [all, manageable] = await Promise.all([
+      this.rewardRequest('GET'), canManage ? this.rewardRequest('GET', { only_manageable_rewards: 'true' }) : Promise.resolve({ rows: [] })
+    ]);
+    if (this.identity?.userId !== channelId) throw new Error('The Twitch account changed. Refresh rewards.');
+    const owned = new Set(manageable.rows.map(row => row.id));
+    return { channelId, canManage, rewards: all.rows.map(row => ({
+      id: String(row.id), title: String(row.title), cost: Number(row.cost), paused: row.is_paused === true,
+      enabled: row.is_enabled === true, manageable: owned.has(row.id),
+      icon: String((object(row.image) || object(row.default_image))?.url_1x || '')
+    })) };
+  }
+
+  async saveRewardMapping(rewardId: string, action: string) {
+    if (!rewardId || rewardId.length > 160 || (action && !validAction(action))) throw new Error('Choose a reward and a valid Studio action.');
+    const mappings = { ...this.configuration.rewardMappings };
+    if (action) mappings[rewardId] = action;
+    else delete mappings[rewardId];
+    return this.configure({ clientId: this.configuration.clientId, scopes: this.configuration.scopes, rewardMappings: mappings });
+  }
+
+  async createReward(input: Record<string, unknown>) {
+    const title = String(input.title || '').trim();
+    const cost = Number(input.cost);
+    const cooldown = Number(input.cooldown || 0);
+    if (!title || title.length > 45 || !Number.isSafeInteger(cost) || cost < 1 || cost > 1_000_000_000 || !Number.isSafeInteger(cooldown) || cooldown < 0 || cooldown > 604800) throw new Error('Enter a reward title, a positive point cost and a cooldown of 0 to 604800 seconds.');
+    const { rows } = await this.rewardRequest('POST', {}, { title, cost, should_redemptions_skip_request_queue: false,
+      is_global_cooldown_enabled: cooldown > 0, ...(cooldown ? { global_cooldown_seconds: cooldown } : {}) });
+    return { id: rows[0]?.id };
+  }
+
+  async pauseReward(id: string, paused: unknown) {
+    if (!id || typeof paused !== 'boolean') throw new Error('Select a reward to pause or resume.');
+    await this.rewardRequest('PATCH', { id }, { is_paused: paused });
+  }
+
+  async pendingRedemptions(rewardId: string, after: string) {
+    if (!rewardId) throw new Error('Select a reward.');
+    const { rows, cursor } = await this.rewardRequest('GET', { reward_id: rewardId, status: 'UNFULFILLED', first: '50', ...(after ? { after } : {}) }, undefined, true);
+    return { rows: rows.map(row => ({ id: String(row.id), viewer: String(row.user_name), input: String(row.user_input || '') })), cursor };
+  }
+
+  async resolveRedemption(rewardId: string, id: string, status: unknown) {
+    if (!rewardId || !id || (status !== 'FULFILLED' && status !== 'CANCELED')) throw new Error('Select a pending redemption and a valid outcome.');
+    await this.rewardRequest('PATCH', { reward_id: rewardId, id }, { status }, true);
   }
 
   async refreshPrediction(): Promise<TwitchIntegrationStatus> {
@@ -581,11 +648,13 @@ export class TwitchIntegrationGateway {
       if (mappedAction) event.payload.action = mappedAction;
     }
     this.pruneSeenEvents();
-    if (this.seenEvents.has(event.id)) {
+    const eventKey = event.topic === 'viewer.reward.redeemed' && event.payload.redemptionId
+      ? `reward:${event.channel.id}:${event.payload.redemptionId}` : event.id;
+    if (this.seenEvents.has(eventKey)) {
       this.duplicateEvents += 1;
       return { event, duplicate: true };
     }
-    this.seenEvents.set(event.id, Date.now());
+    this.seenEvents.set(eventKey, Date.now());
     this.acceptedEvents += 1;
     this.lastEventAt = new Date().toISOString();
     return { event, duplicate: false };

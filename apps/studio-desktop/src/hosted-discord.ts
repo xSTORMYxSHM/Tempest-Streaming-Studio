@@ -1,3 +1,4 @@
+import { unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import WebSocket from 'ws';
 import { boundedFetch } from './bounded-fetch';
@@ -123,6 +124,21 @@ export async function updateHostedDiscordAlias(credentialsValue: unknown, studio
   if (!response.ok) throw new Error(String(body.error || `Tempest Signal returned ${response.status}.`));
   if (String(body.bindingId || '') !== credentials.bindingId || String(body.guildId || '') !== credentials.guildId || String(body.studioAlias || '') !== studioAlias) throw new Error('Tempest Signal returned an invalid Discord alias update.');
   return validateHostedDiscordCredentials({ ...credentials, studioAlias });
+}
+
+export async function forgetHostedDiscordCredentials(credentialPath: string, load: () => Promise<HostedDiscordCredentials | null>): Promise<string> {
+  let warning = '';
+  try {
+    const credentials = await load();
+    if (credentials) {
+      const response = await hostedDiscordFetch(`${credentials.baseUrl}/v1/discord/studio/current`, { method: 'DELETE', headers: { Authorization: `Bearer ${credentials.relayToken}` } });
+      if (!response.ok && response.status !== 401) throw new Error('Remote unlink failed.');
+    }
+  } catch {
+    warning = 'Forgot the pairing on this computer. To remove the old server binding, run /tempest unlink in Discord with the old Studio alias.';
+  }
+  await unlink(credentialPath).catch((error: NodeJS.ErrnoException) => { if (error.code !== 'ENOENT') throw error; });
+  return warning;
 }
 
 export interface HostedDiscordClientOptions {
